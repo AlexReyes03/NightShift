@@ -13,7 +13,7 @@ Ambas escenas están en *Build Settings* en este orden:
 | # | Escena | Propósito |
 |---|---|---|
 | 0 | `Assets/Scenes/Nivel_Start.unity` | Menú / tutorial de disparo |
-| 1 | `Assets/Scenes/Nivel_Game.unity` | Partida: defender la barricada 60 s |
+| 1 | `Assets/Scenes/Nivel_Game.unity` | Partida: defender la barricada 2 minutos |
 
 Las demás escenas (`Models/PolygonApocalypse/Scenes`, `PolygonParticleFX/Scenes/Demo.unity`) son demos de los paquetes de assets y no forman parte del juego.
 
@@ -25,7 +25,7 @@ Nivel_Start
        └─ aparece objetivo "Start" + spline hacia la puerta
             └─ Disparar "Start"     (Menu_Start) → anim "Anim_Sphere_End" → 3.5 s
                  └─ Nivel_Game
-                      ├─ Zombies_Manager: anim "Anim_Sphere_Start", temporizador 60 s, pool de 12 zombies
+                      ├─ Zombies_Manager: anim "Anim_Sphere_Start", temporizador 120 s, pool de 12 zombies
                       ├─ Zombies caminan hacia los targets (barricada) y la golpean
                       ├─ ¿Temporizador llega a 0? → EndMatch(): éxito, zombies mueren, barricada sin collider
                       └─ ¿Barricada a 0 de vida? → End_Fail(): fallo, zombies van al jugador
@@ -64,7 +64,7 @@ Nivel_Start
 - **Pool**: pre-instancia 12 zombies alternando los prefabs de `zombiePrefabs` (`Prefabs/Zombie_0…10`), y los activa uno a uno cada 0.5–1.2 s en un `spawnPoint` aleatorio.
 - Asigna los `targets` de forma cíclica, para que los zombies se repartan alrededor de la barricada.
 - Cuando un zombie muere se recicla y **reaparece inmediatamente**: siempre hay 12 zombies activos.
-- Temporizador `matchDuration` (60 s) mostrado en `txt_Time` como `m:ss`.
+- Temporizador `matchDuration` (60 s por defecto en código; en `Nivel_Game` está configurado a **120 s**) mostrado en `txt_Time` como `m:ss`.
 - `EndMatch()` (victoria) y `End_Fail()` (derrota) → `GoToMenu()`.
 
 ### Objetivos del jugador

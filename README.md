@@ -1,6 +1,6 @@
 # NightShift
 
-Proyecto integrador de Videojuegos (UTEZ). Juego de realidad virtual de supervivencia contra zombies hecho en Unity, basado en un proyecto base compartido por el profesor.
+Proyecto integrador de Videojuegos (UTEZ). Juego de realidad virtual de supervivencia contra zombies hecho en Unity. Parte de un proyecto base de un profesor anterior de la materia, usado con su autorización.
 
 ## Requisitos
 
@@ -50,7 +50,7 @@ Qué **no** se sube (ver `.gitignore`): `Library/`, `Temp/`, `Logs/`, `obj/`, `U
 ## Resumen del juego
 
 1. **Menú (`Nivel_Start`)**: el jugador toma el revólver y dispara al objetivo **Ready** 6 veces; aparece el objetivo **Start**, y al dispararle se reproduce la transición de la esfera y se carga la partida.
-2. **Partida (`Nivel_Game`)**: los zombies aparecen y atacan la **barricada**. El jugador debe defenderla durante **60 segundos** hasta que llegue el helicóptero de extracción.
+2. **Partida (`Nivel_Game`)**: los zombies aparecen y atacan la **barricada**. El jugador debe defenderla durante **2 minutos** (`matchDuration` = 120 s en la escena) hasta que llegue el helicóptero de extracción.
    - **Victoria**: se acaba el tiempo → radio de éxito, todos los zombies mueren, se regresa al menú.
    - **Derrota**: la barricada llega a 0 de vida → radio de fallo, los zombies van hacia el jugador, se regresa al menú.
 
