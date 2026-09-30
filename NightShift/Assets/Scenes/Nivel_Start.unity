@@ -1823,7 +1823,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &371821346
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1863,7 +1863,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Desarollado por \n\"Rayoz Entertaiment\""
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
   m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
@@ -8275,7 +8275,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1390830299
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8315,7 +8315,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Desarollado por \n\"Rayoz Entertaiment\""
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
   m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
