@@ -1,6 +1,6 @@
 # NightShift
 
-Proyecto integrador de Videojuegos (UTEZ). Juego de realidad virtual de supervivencia contra zombies hecho en Unity. Parte de un proyecto base de un profesor anterior de la materia, usado con su autorización.
+Proyecto integrador de Videojuegos (UTEZ). Juego de realidad virtual de supervivencia contra zombies hecho en Unity.
 
 ## Requisitos
 
