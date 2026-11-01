@@ -121,6 +121,7 @@ Se ejecutan desde el menú **NightShift** de Unity y se pueden volver a correr s
 |---|---|---|
 | `NightShiftFPSConverter.cs` | *NightShift → Convert Scenes To First Person* | En `Nivel_Start` y `Nivel_Game` reemplaza el XR Origin por el `Player` (CharacterController + cámara a 1.6 m, revólver como viewmodel, HUD), quita los componentes de XR y convierte el canvas del HUD de la partida a *Screen Space*. |
 | `NightShiftUIBuilder.cs` | *NightShift → Build Title Scene* | Construye `Nivel_Title` (logo y botones JUGAR / SALIR) y el HUD de primera persona: mira (crosshair) y menú de pausa. |
+| `NightShiftVerify.cs` | *NightShift → Verify Project* | Pone el target en PC (Standalone), busca scripts faltantes en escenas y prefabs, y guarda una captura de cada escena del build. |
 
 ## Identidad visual (NightShift Studio)
 
@@ -129,6 +130,11 @@ Se ejecutan desde el menú **NightShift** de Unity y se pueden volver a correr s
 | Logo (PNG) | `Assets/Img/Logo/NightShiftStudio_Logo.png` y `NightShiftStudio_Logo_SinHalo.png` |
 | Logo (vector) | `docs/branding/nightshift_studio_logo.svg` y `nightshift_studio_logo_sin_halo.svg` |
 | Fuentes | `Assets/Fonts/NightShiftStudio/`: **Creepster** (OFL) e **Irish Grover** (Apache 2.0), con sus licencias |
+| Ícono de la app | `Assets/Img/Icon_1.png` (logo sobre fondo morado) |
+| Letrero de la tienda (`Nivel_Game`) | Celda inferior izquierda de `Models/PolygonApocalypse/Textures/Misc/Billboard_Publicidad.png` |
+| Caballete "Publicidad" (`Nivel_Start`) | Región x 1689–1929, y 3771–4013 de `Models/PolygonApocalypse/Textures/PolygonApocalypse_Texture_01_A_Mod_1.png` (el logo va aplastado al 78 % de alto porque el UV lo estira) |
+
+> Los letreros tenían antes la marca anterior del equipo (*Rayoz Entertainment*). Los `.psd` de `Assets/Img/Textures/` son las fuentes viejas de esas texturas y no se usan en el juego.
 
 ## Configuración del proyecto relevante
 

@@ -14,11 +14,5 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Nivel_Game.unity
     guid: 32b184637a9e1cb4cae9172c33200377
-  m_configObjects:
-    Unity.XR.Oculus.Settings: {fileID: 11400000, guid: 97b6bd82825448e4ebb0182ef83ca6b0, type: 2}
-    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: e8635798bfdbef44c9384dbd97164a46, type: 2}
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 289c1b55c9541489481df5cc06664110, type: 3}
-    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 7ebfb2a14b5880a4d8d67ff86b59b59c, type: 2}
-    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 7b1698c9049d42840b659825995a283e, type: 2}
-    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: dfd415b5c63b6d049a501c6a7074fcef, type: 2}
+  m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
