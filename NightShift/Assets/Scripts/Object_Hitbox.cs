@@ -1,25 +1,38 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+// La barricada del Nivel 1. Los zombies van a sus puntos (Marker_Target_*) y la golpean:
+// cada golpe es el collider con tag "Zombie_Hit" de la mano del zombie (lo activa la animación de ataque).
+// Ya NO termina la partida (la derrota es vida = 0, GDD §6). Al caer avisa por eventos
+// y los zombies dejan la barricada para perseguir al jugador (Zombie_Controller revisa BarricadeStanding).
 public class Object_Hitbox : MonoBehaviour, IDamageable
 {
+    // ¿Queda alguna barricada en pie en la escena? La consultan los zombies.
+    static int standingCount;
+    public static bool BarricadeStanding => standingCount > 0;
+
     public float maxHealth = 100f;
     public float multiplier = 1f;
+    public float zombieHitDamage = 15f;     // daño por cada golpe de un zombie
     public GameObject destroyedPrefab;
 
-    [Header("Health Bar Settings")]
+    [Header("Barra de vida")]
     public bool showHealthBar = true;
-    public GameObject healthBarPrefab; // Prefab de la barra de vida
-    public Vector3 healthBarOffset = new Vector3(0, 2f, 0); // Posición sobre el objeto
+    public GameObject healthBarPrefab;      // Canvas_Vida.prefab (un Slider)
+    public Vector3 healthBarOffset = new Vector3(0, 2f, 0);
 
-    private float currentHealth;
-    private Slider healthSlider;
-    private GameObject healthBarInstance;
+    [Header("Al caer")]
+    public string radioSpeaker = "Dra. Sosa";
+    [TextArea] public string radioMessage = "¡La barricada cayó! Vienen por ti, Marco. ¡No dejes que te rodeen!";
 
-    public GameObject[] targets;
+    [Tooltip("Referencia al jugador (la asigna el conversor).")]
     public Transform playerPos;
 
-    public Zombies_Manager zombies_Manager;
+    float currentHealth;
+    bool destroyed;
+    Slider healthSlider;
+
+    public bool IsDestroyed => destroyed;
 
     void Awake()
     {
@@ -27,93 +40,59 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
         InitializeHealthBar();
     }
 
+    void OnEnable() { if (!destroyed) standingCount++; }
+    void OnDisable() { if (!destroyed) standingCount--; }
+
+    // Al entrar en Play se limpia el contador (por si el dominio no se recarga entre partidas).
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetCount() => standingCount = 0;
+
     void InitializeHealthBar()
     {
-        if (showHealthBar && healthBarPrefab != null)
+        if (!showHealthBar || !healthBarPrefab) return;
+        var bar = Instantiate(healthBarPrefab, transform.position + healthBarOffset, Quaternion.identity, transform);
+        healthSlider = bar.GetComponentInChildren<Slider>();
+        if (healthSlider)
         {
-            // Instanciar la barra de vida
-            healthBarInstance = Instantiate(healthBarPrefab, transform.position + healthBarOffset, Quaternion.identity);
-            healthBarInstance.transform.SetParent(transform); // Hacerla hija del objeto
-
-            // Obtener referencia al Slider
-            healthSlider = healthBarInstance.GetComponentInChildren<Slider>();
-
-            if (healthSlider != null)
-            {
-                healthSlider.maxValue = maxHealth;
-                healthSlider.value = currentHealth;
-            }
-
-            // Ocultar si está al máximo
-            if (currentHealth >= maxHealth)
-            {
-                healthBarInstance.SetActive(true);
-            }
+            healthSlider.maxValue = maxHealth;
+            healthSlider.value = currentHealth;
         }
     }
 
-    private void OnCollisionEnter(Collision collision)
+    void OnCollisionEnter(Collision collision)
     {
-        //Debug.Log("Collision detected with " + collision.gameObject.name);
         if (collision.gameObject.CompareTag("Zombie_Hit"))
-        {
-            //Debug.Log("Hit by Zombie");
-            TakeDamage(15f, collision.contacts[0].point, collision.contacts[0].normal);
-        }
+            TakeDamage(zombieHitDamage, collision.GetContact(0).point, collision.GetContact(0).normal);
     }
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
     {
+        if (destroyed) return;
         currentHealth -= amount * multiplier;
-
-        // Actualizar barra de vida
-        UpdateHealthBar();
-
-        if (currentHealth <= 0f)
-        {
-            Die();
-        }
-    }
-
-    void UpdateHealthBar()
-    {
-        if (healthSlider != null)
-        {
-            healthSlider.value = currentHealth;
-
-            // Mostrar la barra cuando recibe daño
-            if (healthBarInstance != null && !healthBarInstance.activeInHierarchy)
-            {
-                healthBarInstance.SetActive(true);
-            }
-        }
+        if (healthSlider) healthSlider.value = Mathf.Max(0f, currentHealth);
+        if (currentHealth <= 0f) Die();
     }
 
     void Die()
     {
-        zombies_Manager.End_Fail();
+        // Deja de contar como barricada en pie (OnDisable ya no la vuelve a descontar).
+        destroyed = true;
+        standingCount--;
 
-        if (destroyedPrefab)
-        {
-            Instantiate(destroyedPrefab, transform.position, transform.rotation);
-        }
+        GameEvents.RaiseObjectiveEvent("barricada_caida");
+        GameEvents.RaiseRadioMessage(radioSpeaker, radioMessage);
 
-        Destroy(gameObject);
-
-        for (int i = 0; i < targets.Length; i++)
-        {
-            targets[i].transform.position = new Vector3(playerPos.position.x, playerPos.position.y, playerPos.position.z);
-        }
-
+        if (destroyedPrefab) Instantiate(destroyedPrefab, transform.position, transform.rotation);
+        Collapse();
     }
 
-    // Para que la barra de vida siempre mire hacia la cámara
-    //void LateUpdate()
-    //{
-    //    if (healthBarInstance != null)
-    //    {
-    //        healthBarInstance.transform.LookAt(healthBarInstance.transform.position + Camera.main.transform.rotation * Vector3.forward,
-    //                                         Camera.main.transform.rotation * Vector3.up);
-    //    }
-    //}
+    // Se esconde en lugar de destruirse: Zombies_Manager guarda una referencia a la barricada
+    // y la usa al terminar la partida. Sin colliders ni obstáculo, los zombies pasan por donde estaba.
+    void Collapse()
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
+        foreach (var o in GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) o.enabled = false;
+        if (healthSlider) healthSlider.gameObject.SetActive(false);
+    }
 }

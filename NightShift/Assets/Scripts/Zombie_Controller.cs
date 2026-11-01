@@ -2,232 +2,608 @@
 using UnityEngine;
 using UnityEngine.AI;
 
+// IA de los zombies (GDD §12 "Enemigos" y §20 "Inteligencia Artificial").
+// Máquina de estados con enum + switch:
+//   Idle → (detecta al jugador o recibe daño) → Persigue → (en alcance) → Ataca
+//   Persigue → (lo pierde de vista 5 s) → Busca (va a la última posición conocida, espera 3 s) → Idle
+//   Cualquiera → Muere (vida ≤ 0)
+// Extra del Nivel 1: Asedio = caminar al punto de la barricada (target) y golpearla mientras siga en pie.
+// Tipos (Configure): Caminante, Corredor (zigzag) y Tanque (no deja de perseguir, más grande y rojizo).
+[RequireComponent(typeof(NavMeshAgent))]
 public class Zombie_Controller : MonoBehaviour
 {
-    public enum State { Idle, Chase, Attack, Dead }
+    public enum State { Idle, Siege, Chase, Attack, Search, Dead }
+
+    // Valores de un tipo de zombie (tabla del GDD §12).
+    [System.Serializable]
+    public struct Stats
+    {
+        public float maxHealth;
+        public float speed;            // m/s
+        public float damage;           // por golpe al jugador
+        public float attackRange;      // m
+        public float detectionRadius;  // m
+        public float attackCooldown;   // s entre golpes
+    }
+
     [Header("Refs")]
-    public Transform target;                // Si está vacío, usa Camera.main
-    public Animator animator;               // Parámetros: "Speed" (float), "Attack" (trigger), "Die" (trigger)
+    [Tooltip("Punto de la barricada (Marker_Target_*) que asigna Zombies_Manager. Vacío = no hay barricada: va por el jugador.")]
+    public Transform target;
+    public Animator animator;              // parámetros: "Speed" (float), "Attack" y "Die" (triggers)
     public NavMeshAgent agent;
-    public Transform losOrigin;             // Origen de ray para línea de visión (ej. cabeza)
 
-    [Header("Stats")]
-    public float maxHealth = 100f;
-    public float sightRange = 15f;
-    public float attackRange = 1.6f;
-    public float damage = 20f;
-    public float attackCooldown = 1.2f;
-    public LayerMask obstacleMask = ~0;     // Obstáculos que bloquean visión
+    [Header("Tipo (GDD §12)")]
+    public ZombieType type = ZombieType.Caminante;
+    public Stats walker = new Stats { maxHealth = 60f, speed = 2f, damage = 10f, attackRange = 1.5f, detectionRadius = 15f, attackCooldown = 1.2f };
+    public Stats runner = new Stats { maxHealth = 35f, speed = 6f, damage = 15f, attackRange = 1.5f, detectionRadius = 15f, attackCooldown = 1f };
+    public Stats tank = new Stats { maxHealth = 400f, speed = 1.8f, damage = 35f, attackRange = 2f, detectionRadius = 15f, attackCooldown = 2f };
 
-    [Header("Tuning")]
-    public float turnSpeed = 8f;            // Qué tan rápido mira al jugador
-    public bool destroyOnDeath = true;
-    public float destroyDelay = 5f;
+    [Header("IA (GDD §20)")]
+    public float tickInterval = 0.2f;        // cada cuánto piensa (cerca del jugador)
+    public float farDistance = 40f;          // más lejos de esto...
+    public float farTickInterval = 1f;       // ...piensa una vez por segundo
+    public float loseSightDistance = 25f;
+    public float loseSightTime = 5f;
+    public float searchWaitTime = 3f;
+    public float hitDelay = 0.4f;            // el daño llega cuando la mano golpea, no al empezar la animación
+    public float wakeUpDelay = 1.5f;         // al aparecer espera un momento antes de moverse
+    public float zigzagInterval = 0.5f;      // Corredor
+    public float zigzagAmplitude = 1.5f;
+    public float turnSpeed = 8f;
 
-    State state = State.Idle;
-    float health;
-    float lastAttackTime = -999f;
-    bool isDead;
+    [Header("Golpes y botín")]
+    public float knockbackDuration = 0.25f;
+    [Range(0f, 1f)] public float walkerAmmoDropChance = 0.3f; // "ocasionalmente suelta munición de pistola"
+    public float deathDelay = 3f;            // tiempo de la animación de muerte antes de volver al pool
 
     [Header("Audio")]
     public AudioSource sFX_Normal;
     public AudioSource sFX_Die;
 
-
     public Zombies_Manager zombies_Manager;
 
     // Zombies abatidos en la partida (lo usa la prueba automática).
     public static int Kills;
+    // Zombies persiguiendo o atacando al jugador (para la música de combate).
+    static int chasingCount;
 
-    // CONTRATO (lo completa la rama mejoras/jugador-ia; GDD §12).  Mantener estas firmas públicas.
-    public ZombieType type = ZombieType.Caminante;
-    public bool IsDead => isDead;
-    public virtual void Configure(ZombieType t) { type = t; }        // vida, velocidad y daño según el tipo
-    public virtual void Knockback(Vector3 direction, float force) { } // empuje del golpe cuerpo a cuerpo
+    public bool IsDead => state == State.Dead;
+    public State CurrentState => state;
+
+    State state = State.Idle;
+    Stats stats;
+    float health;
+    Transform player;
+    bool provoked;              // el jugador le hizo daño (o es un tanque que ya lo vio): no lo suelta
+    bool lastHitHeadshot;
+    bool countedAsChaser;
+    bool faceGoal;              // girar hacia el objetivo mientras está quieto golpeando
+    Vector3 lastKnownPlayerPos;
+    float lostTimer, searchUntil, wakeTime;
+    float nextTickTime, nextAttackTime, nextPathCheck, nextZigzag;
+    float currentTick;
+    bool pathOk;
+    float zigzagOffset;
+    Vector3 knockVelocity;
+    float knockUntil;
+    Vector3 baseScale;
+    Renderer[] renderers;
+    NavMeshPath path;
+
+    static readonly int SpeedParam = Animator.StringToHash("Speed");
+    static readonly int AttackParam = Animator.StringToHash("Attack");
+    static readonly int DieParam = Animator.StringToHash("Die");
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { Kills = 0; chasingCount = 0; }
 
     void Awake()
     {
         if (!agent) agent = GetComponent<NavMeshAgent>();
         if (!animator) animator = GetComponentInChildren<Animator>();
-        if (!losOrigin) losOrigin = transform; // por si no asignan
-        health = maxHealth;
+        renderers = GetComponentsInChildren<Renderer>(true);
+        baseScale = transform.localScale;
+        path = new NavMeshPath();
+        currentTick = tickInterval;
+        wakeTime = Time.time + wakeUpDelay;
+        ApplyType();
     }
 
-    void Start()
+    void OnDisable()
     {
-        if (!target && Camera.main) target = Camera.main.transform;
-        if (agent) agent.stoppingDistance = Mathf.Max(0.1f, attackRange * 0.8f);
-        
-        StartCoroutine(Delay_Start());
+        // Al desactivarse (pool o cambio de escena) deja de contar como perseguidor.
+        // No se lanza el evento: en un cambio de escena los que escuchan ya podrían no existir.
+        if (countedAsChaser) { countedAsChaser = false; chasingCount--; }
     }
 
-    IEnumerator Delay_Start()
+    // ---------------------------------------------------------------- Tipos
+
+    // Cambia el tipo: vida, velocidad, daño y aspecto (GDD §12).
+    public virtual void Configure(ZombieType t)
     {
-        yield return new WaitForSeconds(5f);
-        InvokeRepeating(nameof(TickAI), 0.1f, 0.1f); // 10 Hz
+        type = t;
+        ApplyType();
     }
+
+    Stats StatsFor(ZombieType t)
+    {
+        switch (t)
+        {
+            case ZombieType.Corredor: return runner;
+            case ZombieType.Tanque:
+            case ZombieType.Jefe: return tank;   // el jefe tiene su propia IA; por si acaso usa la del tanque
+            default: return walker;
+        }
+    }
+
+    void ApplyType()
+    {
+        stats = StatsFor(type);
+        health = stats.maxHealth;
+        if (agent)
+        {
+            agent.speed = stats.speed;
+            agent.stoppingDistance = stats.attackRange * 0.8f;
+            // Menor número = más prioridad: los demás zombies le abren paso al tanque ("empuja a otros").
+            agent.avoidancePriority = type == ZombieType.Tanque ? 10 : type == ZombieType.Corredor ? 40 : 50;
+        }
+        ApplyLook();
+    }
+
+    // Diferencia visual sin crear materiales: escala y colores con MaterialPropertyBlock.
+    // El shader de los zombies Synty usa _BloodColor y _EmissiveColor (ojos); _BaseColor es por si se cambia a URP Lit.
+    void ApplyLook()
+    {
+        float scale = type == ZombieType.Tanque ? 1.3f : type == ZombieType.Corredor ? 0.95f : 1f;
+        transform.localScale = baseScale * scale;
+
+        var block = new MaterialPropertyBlock(); // vacío = material original (Caminante)
+        if (type == ZombieType.Tanque)
+        {
+            block.SetColor("_BloodColor", new Color(0.25f, 0.02f, 0.02f));
+            block.SetColor("_EmissiveColor", new Color(1.5f, 0.1f, 0.05f));
+            block.SetColor("_BaseColor", new Color(0.8f, 0.55f, 0.55f));
+        }
+        else if (type == ZombieType.Corredor)
+        {
+            block.SetColor("_BloodColor", new Color(0.2f, 0.35f, 0.1f));
+            block.SetColor("_EmissiveColor", new Color(0.3f, 1.2f, 0.45f));
+            block.SetColor("_BaseColor", new Color(0.75f, 0.9f, 0.75f));
+        }
+        foreach (var r in renderers) if (r) r.SetPropertyBlock(block);
+    }
+
+    // ---------------------------------------------------------------- Ciclo
 
     void Update()
     {
-        //Debug.Log("ESTADO: " + state);
+        if (IsDead) return;
 
-        // Actualiza parámetro de movimiento para animaciones (BlendTree Idle/Walk/Run)
-        if (animator && agent)
-            animator.SetFloat("Speed", agent.velocity.magnitude);
-        
-        if (!isDead && target)
+        if (Time.time < knockUntil) ApplyKnockback();
+
+        if (animator && animator.enabled && agent)
+            animator.SetFloat(SpeedParam, agent.velocity.magnitude);
+
+        if (faceGoal) FaceTowards(GoalPosition);
+
+        if (Time.time >= wakeTime && Time.time >= nextTickTime)
         {
-            Vector3 to = (new Vector3(target.position.x, transform.position.y, target.position.z) - transform.position);
-            if (to.sqrMagnitude > 0.01f)
-            {
-                var rot = Quaternion.LookRotation(to.normalized);
-                transform.rotation = Quaternion.Slerp(transform.rotation, rot, Time.deltaTime * turnSpeed);
-            }
+            nextTickTime = Time.time + currentTick;
+            TickAI();
         }
     }
 
     void TickAI()
     {
-        //Debug.Log("Tick IA");
-        if (!isDead && !sFX_Normal.isPlaying)
+        if (Time.time < knockUntil) return; // mientras lo empujan no decide nada
+        if (!player) ResolvePlayer();
+        if (sFX_Normal && !sFX_Normal.isPlaying) sFX_Normal.Play();
+
+        float dist = PlayerAlive ? Vector3.Distance(transform.position, player.position) : float.MaxValue;
+        UpdateLod(dist);
+
+        switch (state)
         {
-            sFX_Normal.Play();
+            case State.Idle:
+            case State.Siege: UpdateIdle(dist); break;
+            case State.Chase: UpdateChase(dist); break;
+            case State.Attack: UpdateAttack(dist); break;
+            case State.Search: UpdateSearch(dist); break;
+        }
+    }
+
+    // ---------------------------------------------------------------- Estados
+
+    // Idle / Asedio: si detecta al jugador lo persigue; si no, va a la barricada (Nivel 1) o se queda quieto.
+    void UpdateIdle(float dist)
+    {
+        if (WantsPlayer(dist)) { StartChase(); return; }
+
+        if (!HasBarricadeGoal)
+        {
+            SetState(State.Idle);
+            Stop();
+            return;
         }
 
-        if (isDead || !target) { SetState(State.Idle); animator.SetTrigger("Idle"); return; }
+        SetState(State.Siege);
+        float d = Vector3.Distance(transform.position, target.position);
+        bool arrived = d <= stats.attackRange + 0.3f || (d < 3f && ReachedDestination());
+        if (!arrived) { MoveTo(target.position); return; }
 
-        float dist = Vector3.Distance(transform.position, target.position);
-        bool hasLOS = HasLineOfSight();
+        // Junto a la barricada: se detiene y la golpea. El daño lo hace el collider "Zombie_Hit" de la mano
+        // (lo activa la animación de ataque y Object_Hitbox lo detecta al chocar).
+        Stop();
+        faceGoal = true;
+        if (Time.time >= nextAttackTime)
+        {
+            nextAttackTime = Time.time + stats.attackCooldown;
+            if (animator) animator.SetTrigger(AttackParam);
+        }
+    }
 
-        if (dist <= attackRange + 0.1f && hasLOS)
+    void StartChase()
+    {
+        bool wasHunting = state == State.Chase || state == State.Attack;
+        SetState(State.Chase);
+        lostTimer = 0f;
+        if (type == ZombieType.Tanque) provoked = true; // el tanque ignora Busca: persigue hasta morir
+        if (!wasHunting) GameEvents.RaiseZombieAlerted(type, transform.position);
+    }
+
+    void UpdateChase(float dist)
+    {
+        if (!PlayerAlive) { GiveUp(); return; }
+
+        if (dist <= stats.attackRange)
         {
             SetState(State.Attack);
-            TryAttack();
+            UpdateAttack(dist);
+            return;
         }
-        else if (dist <= sightRange && hasLOS)
+
+        // ¿Lo perdió? (lejos o sin camino durante 5 s). Si fue provocado o cayó la barricada no lo suelta.
+        bool lost = !ForcedOnPlayer && (dist > loseSightDistance || !PathToPlayerComplete());
+        if (lost)
         {
-            SetState(State.Chase);
-            if (agent && agent.enabled && agent.isOnNavMesh) agent.SetDestination(target.position);
+            lostTimer += currentTick;
+            if (lostTimer >= loseSightTime) { StartSearch(); return; }
         }
         else
         {
-            SetState(State.Idle);
-            if (agent && agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
+            lostTimer = 0f;
+            lastKnownPlayerPos = player.position;
         }
+
+        MoveTo(ChaseDestination(dist));
     }
 
-    bool HasLineOfSight()
+    void UpdateAttack(float dist)
     {
-        if (!target) return false;
+        if (!PlayerAlive) { GiveUp(); return; }
 
-        Vector3 origin = losOrigin ? losOrigin.position : transform.position + Vector3.up * 1.6f;
-        Vector3 dir = target.position - origin;
-        float dist = dir.magnitude;
-
-        // Evita golpear al propio zombie y al target aunque estén en el mask
-        int finalMask = obstacleMask;
-        finalMask &= ~(1 << gameObject.layer);
-        finalMask &= ~(1 << target.gameObject.layer);
-
-        // Pequeño offset para no empezar dentro de nuestros colliders
-        Vector3 start = origin + dir.normalized * 0.05f;
-
-        if (Physics.Raycast(start, dir.normalized, out RaycastHit hit, dist, finalMask, QueryTriggerInteraction.Ignore))
+        if (dist > stats.attackRange + 0.4f) // se alejó: vuelve a perseguir
         {
-            // Si golpeamos algo (que no somos nosotros ni el target), no hay LOS
-            // Nota: si usas hijos con capas distintas, también puedes validar:
-            // if (hit.collider.transform.IsChildOf(target)) return true;
-            // if (hit.collider.transform.IsChildOf(transform)) { /* opcional: hacer otro ray */ }
-            return false;
+            SetState(State.Chase);
+            MoveTo(player.position);
+            return;
         }
-        return true;
+
+        Stop();
+        faceGoal = true;
+        lastKnownPlayerPos = player.position;
+        if (Time.time < nextAttackTime) return;
+
+        nextAttackTime = Time.time + stats.attackCooldown;
+        if (animator) animator.SetTrigger(AttackParam);
+        GameEvents.RaiseZombieAttacked(type, transform.position);
+        StartCoroutine(HitPlayerAfterDelay());
     }
 
+    // El daño llega en el "frame de impacto" de la animación, y solo si el jugador sigue al alcance.
+    IEnumerator HitPlayerAfterDelay()
+    {
+        yield return new WaitForSeconds(hitDelay);
+        if (IsDead || !PlayerAlive || !PlayerHealth.Instance) yield break;
+        if (Vector3.Distance(transform.position, player.position) <= stats.attackRange + 0.5f)
+            PlayerHealth.Instance.TakeDamage(stats.damage, transform.position);
+    }
+
+    void StartSearch()
+    {
+        SetState(State.Search);
+        provoked = false;
+        searchUntil = -1f; // todavía no llega a la última posición conocida
+        MoveTo(lastKnownPlayerPos);
+    }
+
+    void UpdateSearch(float dist)
+    {
+        if (WantsPlayer(dist)) { StartChase(); return; }
+
+        if (searchUntil < 0f)
+        {
+            if (ReachedDestination()) { Stop(); searchUntil = Time.time + searchWaitTime; }
+        }
+        else if (Time.time >= searchUntil)
+        {
+            SetState(State.Idle); // en el Nivel 1 regresa a la barricada en el siguiente tick
+        }
+    }
+
+    // El jugador murió o desapareció.
+    void GiveUp()
+    {
+        provoked = false;
+        SetState(State.Idle);
+        Stop();
+    }
 
     void SetState(State newState)
     {
         if (state == newState) return;
         state = newState;
-
-        if (agent && agent.enabled && agent.isOnNavMesh)
-        {
-            if (state == State.Idle) agent.isStopped = true;
-            if (state == State.Chase) agent.isStopped = false;
-            if (state == State.Attack) agent.isStopped = true;
-        }
+        faceGoal = false;
+        SetChasing(state == State.Chase || state == State.Attack);
     }
 
-    void TryAttack()
+    void SetChasing(bool value)
     {
-        if (Time.time < lastAttackTime + attackCooldown) return;
-        lastAttackTime = Time.time;
-
-
-        if (animator) animator.SetTrigger("Attack");
+        if (countedAsChaser == value) return;
+        countedAsChaser = value;
+        chasingCount += value ? 1 : -1;
+        GameEvents.RaiseChasingCountChanged(chasingCount);
     }
 
+    // ---------------------------------------------------------------- Decisiones
 
-    // Llamado por los hitboxes (ZombieHitbox)
+    bool PlayerAlive => player && player.gameObject.activeInHierarchy
+                        && !(PlayerHealth.Instance && PlayerHealth.Instance.IsDead);
+
+    bool TargetIsPlayer => target && player && (target == player || target.IsChildOf(player));
+
+    // Nivel 1: tiene punto de barricada y la barricada sigue en pie.
+    bool HasBarricadeGoal => target && !TargetIsPlayer && Object_Hitbox.BarricadeStanding;
+
+    // Va por el jugador sin importar la distancia: le disparó, cayó la barricada o se lo asignaron como objetivo.
+    bool ForcedOnPlayer => provoked || TargetIsPlayer || (target && !Object_Hitbox.BarricadeStanding);
+
+    bool WantsPlayer(float dist)
+    {
+        if (!PlayerAlive) return false;
+        if (ForcedOnPlayer) return true;
+        // Lo detecta si está dentro del radio Y hay un camino completo por el NavMesh hasta él
+        // (en el Nivel 1, si el jugador está detrás de la barricada no hay camino y siguen golpeándola).
+        return dist <= stats.detectionRadius && PathToPlayerComplete();
+    }
+
+    // Revisar el camino cuesta, así que se recalcula como máximo dos veces por segundo.
+    bool PathToPlayerComplete()
+    {
+        if (Time.time < nextPathCheck) return pathOk;
+        nextPathCheck = Time.time + 0.5f;
+        pathOk = false;
+        if (!AgentReady || !player) return false;
+
+        if (NavMesh.SamplePosition(player.position, out NavMeshHit hit, 2f, NavMesh.AllAreas)
+            && agent.CalculatePath(hit.position, path))
+            pathOk = path.status == NavMeshPathStatus.PathComplete;
+        return pathOk;
+    }
+
+    // El corredor no va en línea recta: cada 0.5 s elige un desvío lateral (zigzag).
+    Vector3 ChaseDestination(float dist)
+    {
+        if (type != ZombieType.Corredor || dist < 4f) return player.position;
+
+        if (Time.time >= nextZigzag)
+        {
+            nextZigzag = Time.time + zigzagInterval;
+            zigzagOffset = (Random.value < 0.5f ? -1f : 1f) * zigzagAmplitude;
+        }
+        Vector3 toPlayer = player.position - transform.position;
+        toPlayer.y = 0f;
+        Vector3 forward = toPlayer.normalized;
+        Vector3 side = Vector3.Cross(Vector3.up, forward);
+        return transform.position + forward * Mathf.Min(dist, 5f) + side * zigzagOffset;
+    }
+
+    // Optimización del GDD §20: lejos del jugador piensa una vez por segundo
+    // y, si además no se ve en cámara, apaga el Animator.
+    void UpdateLod(float dist)
+    {
+        bool far = dist > farDistance && dist < float.MaxValue;
+        currentTick = far ? farTickInterval : tickInterval;
+        if (animator) animator.enabled = !far || IsVisible();
+    }
+
+    bool IsVisible()
+    {
+        foreach (var r in renderers) if (r && r.isVisible) return true;
+        return false;
+    }
+
+    void ResolvePlayer()
+    {
+        if (PlayerHealth.Instance) { player = PlayerHealth.Instance.transform; return; }
+        var tagged = GameObject.FindWithTag("Player");
+        if (tagged) player = tagged.transform;
+    }
+
+    Vector3 GoalPosition => state == State.Siege && target ? target.position
+                          : player ? player.position : transform.position + transform.forward;
+
+    // ---------------------------------------------------------------- Movimiento
+
+    bool AgentReady => agent && agent.enabled && agent.isOnNavMesh;
+
+    void MoveTo(Vector3 position)
+    {
+        if (!AgentReady) return;
+        agent.isStopped = false;
+        agent.SetDestination(position);
+    }
+
+    void Stop()
+    {
+        if (!AgentReady) return;
+        agent.isStopped = true;
+        agent.velocity = Vector3.zero;
+    }
+
+    bool ReachedDestination()
+    {
+        return AgentReady && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.3f;
+    }
+
+    void FaceTowards(Vector3 point)
+    {
+        Vector3 to = point - transform.position;
+        to.y = 0f;
+        if (to.sqrMagnitude < 0.01f) return;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), Time.deltaTime * turnSpeed);
+    }
+
+    // Empuje del golpe cuerpo a cuerpo (GDD §5). "force" es la velocidad inicial del empuje en m/s.
+    public virtual void Knockback(Vector3 direction, float force)
+    {
+        if (IsDead || !AgentReady) return;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f) return;
+
+        float resistance = type == ZombieType.Tanque ? 0.3f : 1f; // al tanque casi no se le mueve
+        knockVelocity = direction.normalized * force * resistance;
+        knockUntil = Time.time + knockbackDuration;
+        Stop();
+        Provoke();
+    }
+
+    void ApplyKnockback()
+    {
+        if (!AgentReady) return;
+        agent.Move(knockVelocity * Time.deltaTime); // Move respeta los bordes del NavMesh
+        knockVelocity = Vector3.Lerp(knockVelocity, Vector3.zero, Time.deltaTime * 6f);
+    }
+
+    // ---------------------------------------------------------------- Daño y muerte
+
+    // IDamageable / cuerpo a cuerpo / explosiones (no cuenta como headshot).
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
     {
-        if (isDead) return;
-        health -= amount;
-        if (health <= 0f)
-        {
-            Die();
-        }
+        TakeDamage(amount, hitPoint, hitNormal, false);
     }
 
-    public void ResetZombie()
+    // Lo llama Zombie_Hitbox indicando si fue en la cabeza.
+    public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal, bool headshot)
     {
-        health = maxHealth;
-        isDead = false;
-        if (agent)
-        {
-            agent.enabled = true;
-            if (agent.isOnNavMesh) agent.isStopped = false;
-        }
-        foreach (var col in GetComponentsInChildren<Collider>())
-            col.enabled = true;
-        if (animator) animator.Rebind(); // resetea el animator
+        if (IsDead) return;
+        lastHitHeadshot = headshot;
+        health -= amount;
+        if (health <= 0f) { Die(); return; }
+        Provoke();
+    }
+
+    // Recibir daño hace que persiga al jugador aunque esté lejos o en la barricada.
+    void Provoke()
+    {
+        provoked = true;
+        if (!player) ResolvePlayer();
+        if (PlayerAlive && state != State.Chase && state != State.Attack) StartChase();
     }
 
     public void Die()
     {
-        isDead = true;
-        Kills++;
+        if (IsDead) return;
         SetState(State.Dead);
+        Kills++;
+        GameEvents.RaiseZombieKilled(type, lastHitHeadshot);
 
-        sFX_Die.PlayOneShot(sFX_Die.clip);
-
-        if (agent) { if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true; agent.enabled = false; }
-        if (animator) animator.SetTrigger("Die");
-
-        foreach (var col in GetComponentsInChildren<Collider>())
-            col.enabled = false;
-
-        // en vez de Destroy → devolvemos al manager
-        Invoke(nameof(BackToPool), 3f); // espera un poco la animación de muerte
+        if (sFX_Normal) sFX_Normal.Stop();
+        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip);
+        DisableBody();
+        DropLoot();
+        StartCoroutine(BackToPoolAfterDeath());
     }
 
+    // Fin de la partida (Zombies_Manager): mueren todos sin contar como bajas ni volver al pool.
     public void End_Die()
     {
-        isDead = true;
+        if (IsDead) return;
         SetState(State.Dead);
-        sFX_Normal.Stop();
-
-        sFX_Die.PlayOneShot(sFX_Die.clip);
-
-        if (agent) { if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true; agent.enabled = false; }
-        if (animator) animator.SetTrigger("Die");
-
-        foreach (var col in GetComponentsInChildren<Collider>())
-            col.enabled = false;
+        if (sFX_Normal) sFX_Normal.Stop();
+        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip);
+        DisableBody();
     }
 
-    void BackToPool()
+    void DisableBody()
     {
-        if (zombies_Manager != null)
-            zombies_Manager.RecycleZombie(this);
+        StopAllCoroutines(); // cancela un golpe pendiente
+        faceGoal = false;
+        if (agent)
+        {
+            if (AgentReady) agent.isStopped = true;
+            agent.enabled = false;
+        }
+        if (animator)
+        {
+            animator.enabled = true;
+            animator.SetTrigger(DieParam);
+        }
+        foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = false;
+    }
+
+    // Recompensas del GDD §12: el caminante a veces suelta munición de pistola, el tanque un botiquín.
+    void DropLoot()
+    {
+        if (type == ZombieType.Tanque)
+            PickupFactory.Spawn(PickupKind.Botiquin, WeaponType.Pistola, transform.position);
+        else if (type == ZombieType.Caminante && Random.value < walkerAmmoDropChance)
+            PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, transform.position);
+    }
+
+    IEnumerator BackToPoolAfterDeath()
+    {
+        yield return new WaitForSeconds(deathDelay);
+        if (zombies_Manager) zombies_Manager.RecycleZombie(this);
+        else Destroy(gameObject, 2f); // sin pool (colocado a mano o invocado): se destruye a los 5 s
+    }
+
+    // Lo llama Zombies_Manager al sacarlo del pool (después de activarlo y colocarlo).
+    public void ResetZombie()
+    {
+        StopAllCoroutines();
+        ApplyType(); // vida, velocidad y aspecto del tipo actual
+
+        SetState(State.Idle);
+        provoked = false;
+        lastHitHeadshot = false;
+        faceGoal = false;
+        lostTimer = 0f;
+        knockUntil = 0f;
+        nextAttackTime = 0f;
+        nextTickTime = 0f;
+        nextPathCheck = 0f;
+        wakeTime = Time.time + wakeUpDelay;
+
+        foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = true;
+        if (animator)
+        {
+            animator.enabled = true;
+            animator.Rebind();
+        }
+
+        if (agent)
+        {
+            agent.enabled = true;
+            // Si el punto de aparición no quedó justo sobre el NavMesh, lo acomoda en el punto más cercano.
+            if (!agent.isOnNavMesh && NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                agent.Warp(hit.position);
+            if (agent.isOnNavMesh)
+            {
+                agent.ResetPath();
+                agent.isStopped = false;
+            }
+            else Debug.LogWarning($"[Zombie] {name} apareció fuera del NavMesh en {transform.position}", this);
+        }
     }
 }
