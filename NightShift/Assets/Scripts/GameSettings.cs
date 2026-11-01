@@ -9,6 +9,7 @@ public static class GameSettings
     const string KeyVolume = "opt_volume";
     const string KeyFullscreen = "opt_fullscreen";
     const string KeyQuality = "opt_quality";
+    const string KeyHeadBob = "opt_head_bob";
 
     public static readonly string[] QualityNames = { "BAJA", "MEDIA", "ALTA" };
 
@@ -23,6 +24,13 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt(KeyInvertY, 0) == 1;
         set { PlayerPrefs.SetInt(KeyInvertY, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // Balanceo de la cámara al caminar (GDD §15: desactivable por accesibilidad).
+    public static bool HeadBob
+    {
+        get => PlayerPrefs.GetInt(KeyHeadBob, 1) == 1;
+        set { PlayerPrefs.SetInt(KeyHeadBob, value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
     // Volumen general (0 – 1).

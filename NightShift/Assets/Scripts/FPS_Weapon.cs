@@ -1,22 +1,15 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
-// Dispara el revólver con el clic izquierdo. El disparo sale del centro de la
-// cámara (Revolver_Controller.aimOrigin), así que pega donde está la mira.
+// OBSOLETO: antes leía el clic izquierdo y disparaba el revólver.
+// Ahora el input de las armas lo lee WeaponManager (pistola, escopeta, rifle).
+// Se conserva sin lógica porque la prueba automática (NightShift_SmokeTest) busca FPS_Weapon.revolver
+// y llama revolver.PullTrigger(), que a su vez dispara por WeaponManager.
 public class FPS_Weapon : MonoBehaviour
 {
     public Revolver_Controller revolver;
 
     void Awake()
     {
-        if (!revolver) revolver = GetComponentInChildren<Revolver_Controller>();
-    }
-
-    void Update()
-    {
-        if (!revolver || !FPS_PlayerController.InputEnabled) return;
-        var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-            revolver.PullTrigger();
+        if (!revolver) revolver = GetComponentInChildren<Revolver_Controller>(true);
     }
 }
