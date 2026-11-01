@@ -121,7 +121,15 @@ Se ejecutan desde el menú **NightShift** de Unity y se pueden volver a correr s
 |---|---|---|
 | `NightShiftFPSConverter.cs` | *NightShift → Convert Scenes To First Person* | En `Nivel_Start` y `Nivel_Game` reemplaza el XR Origin por el `Player` (CharacterController + cámara a 1.6 m, revólver como viewmodel, HUD), quita los componentes de XR y convierte el canvas del HUD de la partida a *Screen Space*. |
 | `NightShiftUIBuilder.cs` | *NightShift → Build Title Scene* | Construye `Nivel_Title` (logo y botones JUGAR / SALIR) y el HUD de primera persona: mira (crosshair) y menú de pausa. |
-| `NightShiftVerify.cs` | *NightShift → Verify Project* | Pone el target en PC (Standalone), busca scripts faltantes en escenas y prefabs, y guarda una captura de cada escena del build. |
+| `NightShiftVerify.cs` | *NightShift → Verify Project* / *Build Player (PC)* | Pone el target en PC (Standalone), busca scripts faltantes en escenas y prefabs, y guarda una captura de cada escena del build. `BuildPlayer` compila el juego (por defecto en `NightShift/Builds/`, ignorada por git). |
+
+### Prueba automática (`Scripts/Dev/NightShift_SmokeTest.cs`)
+
+Solo se activa si el juego compilado se abre con `-nightshiftSmoke <carpeta>`; en un juego normal no hace nada. Recorre título → menú (6 disparos a *Ready* y uno a *Start*) → partida (dispara a los zombies durante 25 s) → pausa, guarda capturas y `smoke_report.txt`, y cierra con código 0 si no hubo errores ni excepciones.
+
+```bash
+NightShift.app/Contents/MacOS/NightShift -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -nightshiftSmoke /tmp/nightshift_smoke
+```
 
 ## Identidad visual (NightShift Studio)
 

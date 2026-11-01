@@ -36,6 +36,9 @@ public class Zombie_Controller : MonoBehaviour
 
     public Zombies_Manager zombies_Manager;
 
+    // Zombies abatidos en la partida (lo usa la prueba automática).
+    public static int Kills;
+
     void Awake()
     {
         if (!agent) agent = GetComponent<NavMeshAgent>();
@@ -98,12 +101,12 @@ public class Zombie_Controller : MonoBehaviour
         else if (dist <= sightRange && hasLOS)
         {
             SetState(State.Chase);
-            if (agent && agent.enabled) agent.SetDestination(target.position);
+            if (agent && agent.enabled && agent.isOnNavMesh) agent.SetDestination(target.position);
         }
         else
         {
             SetState(State.Idle);
-            if (agent) agent.isStopped = true;
+            if (agent && agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
         }
     }
 
@@ -140,7 +143,7 @@ public class Zombie_Controller : MonoBehaviour
         if (state == newState) return;
         state = newState;
 
-        if (agent && agent.enabled)
+        if (agent && agent.enabled && agent.isOnNavMesh)
         {
             if (state == State.Idle) agent.isStopped = true;
             if (state == State.Chase) agent.isStopped = false;
@@ -176,7 +179,7 @@ public class Zombie_Controller : MonoBehaviour
         if (agent)
         {
             agent.enabled = true;
-            agent.isStopped = false;
+            if (agent.isOnNavMesh) agent.isStopped = false;
         }
         foreach (var col in GetComponentsInChildren<Collider>())
             col.enabled = true;
@@ -186,11 +189,12 @@ public class Zombie_Controller : MonoBehaviour
     public void Die()
     {
         isDead = true;
+        Kills++;
         SetState(State.Dead);
 
         sFX_Die.PlayOneShot(sFX_Die.clip);
 
-        if (agent) { agent.isStopped = true; agent.enabled = false; }
+        if (agent) { if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true; agent.enabled = false; }
         if (animator) animator.SetTrigger("Die");
 
         foreach (var col in GetComponentsInChildren<Collider>())
@@ -208,7 +212,7 @@ public class Zombie_Controller : MonoBehaviour
 
         sFX_Die.PlayOneShot(sFX_Die.clip);
 
-        if (agent) { agent.isStopped = true; agent.enabled = false; }
+        if (agent) { if (agent.enabled && agent.isOnNavMesh) agent.isStopped = true; agent.enabled = false; }
         if (animator) animator.SetTrigger("Die");
 
         foreach (var col in GetComponentsInChildren<Collider>())

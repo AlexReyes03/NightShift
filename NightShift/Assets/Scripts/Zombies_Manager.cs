@@ -109,8 +109,9 @@ public class Zombies_Manager : MonoBehaviour
             targetIndex = (targetIndex + 1) % targets.Length; // ciclar 0..4
         }
 
-        z.ResetZombie();
+        // Activar primero: el NavMeshAgent solo se coloca en el NavMesh cuando el objeto está activo.
         z.gameObject.SetActive(true);
+        z.ResetZombie();
         activeZombies.Add(z);
     }
 

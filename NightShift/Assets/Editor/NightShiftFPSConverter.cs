@@ -51,8 +51,10 @@ public static class NightShiftFPSConverter
 
         if (FindInScene(scene, "Player") != null && FindInScene(scene, "XR Origin (XR Rig)") == null)
         {
-            Debug.Log($"[NightShiftFPS] {path} ya estaba convertida; solo se limpian restos de XR.");
+            Debug.Log($"[NightShiftFPS] {path} ya estaba convertida; solo se limpian restos de XR y se repara el arma.");
             StripXR(scene);
+            foreach (var g in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Revolver_Controller>(true)))
+                if (g.aimOrigin) StripPhysics(g);
             EditorSceneManager.SaveScene(scene);
             return;
         }
@@ -177,8 +179,7 @@ public static class NightShiftFPSConverter
         t.position = camT.TransformPoint(ViewmodelMuzzleOffset) - muzzleOffset;
         t.name = "Revolver_FPS";
 
-        foreach (var rb in gun.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.DestroyImmediate(rb);
-        foreach (var col in gun.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(col);
+        StripPhysics(gun);
         foreach (var r in gun.GetComponentsInChildren<Renderer>(true))
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
@@ -189,6 +190,19 @@ public static class NightShiftFPSConverter
         if (lr) lr.enabled = false;
         if (gun.hitDot) gun.hitDot.gameObject.SetActive(false);
         EditorUtility.SetDirty(gun);
+    }
+
+    // El arma en mano no debe tener física: si conserva el Rigidbody se cae por gravedad.
+    // Primero se quitan los componentes de XR (XRGrabInteractable exige un Rigidbody y bloquea su borrado).
+    static void StripPhysics(Revolver_Controller gun)
+    {
+        foreach (var c in gun.GetComponentsInChildren<Component>(true))
+            if (c != null && IsXRComponent(c)) UnityEngine.Object.DestroyImmediate(c);
+        foreach (var rb in gun.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.DestroyImmediate(rb);
+        foreach (var col in gun.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(col);
+        int left = gun.GetComponentsInChildren<Rigidbody>(true).Length;
+        if (left > 0) Debug.LogError($"[NightShiftFPS] {gun.name} todavía tiene {left} Rigidbody");
+        EditorUtility.SetDirty(gun.gameObject);
     }
 
     // Quita todo componente cuyo tipo venga de paquetes de XR (y los scripts faltantes).

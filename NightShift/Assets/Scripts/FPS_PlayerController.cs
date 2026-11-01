@@ -79,6 +79,19 @@ public class FPS_PlayerController : MonoBehaviour
         controller.Move(move * Time.deltaTime);
     }
 
+    // Gira al jugador (yaw) y a la cámara (pitch) para mirar un punto del mundo.
+    public void LookAt(Vector3 worldPoint)
+    {
+        Vector3 from = cameraPivot ? cameraPivot.position : transform.position;
+        Vector3 dir = worldPoint - from;
+        if (dir.sqrMagnitude < 0.0001f) return;
+        float yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        float flat = new Vector2(dir.x, dir.z).magnitude;
+        pitch = Mathf.Clamp(-Mathf.Atan2(dir.y, flat) * Mathf.Rad2Deg, minPitch, maxPitch);
+        if (cameraPivot) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+    }
+
     public static void LockCursor(bool locked)
     {
         Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;

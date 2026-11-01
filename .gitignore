@@ -76,6 +76,9 @@ mono_crash.*
 *.unitypackage
 *.unitypackage.meta
 *.app
+*.exe
+/NightShift/[Bb]uilds/
+/NightShift/[Bb]uild/
 
 # Crashlytics generated file
 crashlytics-build.properties

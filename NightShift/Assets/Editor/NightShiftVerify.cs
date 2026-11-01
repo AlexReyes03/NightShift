@@ -23,6 +23,26 @@ public static class NightShiftVerify
         Debug.Log($"[NightShiftVerify] OK. Scripts faltantes: {missing}. Capturas en {dir}");
     }
 
+    // Compila el juego para PC. Batch: -executeMethod NightShiftVerify.BuildPlayer -buildOut <ruta>
+    [MenuItem("NightShift/Build Player (PC)")]
+    public static void BuildPlayer()
+    {
+        ConfigureStandalone();
+        bool win = EditorUserBuildSettings.activeBuildTarget == BuildTarget.StandaloneWindows64;
+        string outPath = GetArg("-buildOut") ?? Path.Combine("Builds", win ? "NightShift/NightShift.exe" : "NightShift.app");
+        var options = new BuildPlayerOptions
+        {
+            scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
+            locationPathName = outPath,
+            target = EditorUserBuildSettings.activeBuildTarget,
+            options = BuildOptions.None,
+        };
+        var report = UnityEditor.BuildPipeline.BuildPlayer(options);
+        var s = report.summary;
+        Debug.Log($"[NightShiftVerify] Build {s.result}: {outPath}, {s.totalErrors} errores, {s.totalSize / (1024 * 1024)} MB, {s.totalTime}");
+        if (Application.isBatchMode && s.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
     static void ConfigureStandalone()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX &&
