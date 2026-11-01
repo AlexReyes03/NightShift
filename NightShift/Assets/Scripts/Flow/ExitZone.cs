@@ -24,6 +24,18 @@ public class ExitZone : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         if (!PlayerZone.IsPlayer(other)) return;
+        Enter();
+    }
+
+    // Respaldo por límites (ver PlayerZone.PlayerWithin).
+    void Update()
+    {
+        if (!PlayerInside && PlayerZone.PlayerWithin(GetComponent<Collider>())) Enter();
+    }
+
+    void Enter()
+    {
+        if (PlayerInside) return;
         PlayerInside = true;
         GameEvents.RaiseObjectiveEvent(EventId);
     }

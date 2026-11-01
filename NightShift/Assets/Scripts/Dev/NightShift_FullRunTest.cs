@@ -228,6 +228,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (id.Contains("generador")) return all.OfType<Generator>().FirstOrDefault(g => !g.IsOn);
         if (id.Contains("llaves")) return all.OfType<CarKeys>().FirstOrDefault();
         if (id.Contains("tarjeta")) return all.OfType<Keycard>().FirstOrDefault();
+        if (id.Contains("puerta")) return all.OfType<Door>().FirstOrDefault(d => !d.IsOpen);
         return null;
     }
 

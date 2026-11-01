@@ -12,7 +12,18 @@ public class Checkpoint : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
-        if (reached || !PlayerZone.IsPlayer(other)) return;
+        if (PlayerZone.IsPlayer(other)) Reach();
+    }
+
+    // Respaldo por límites (ver PlayerZone.PlayerWithin).
+    void Update()
+    {
+        if (!reached && PlayerZone.PlayerWithin(GetComponent<Collider>())) Reach();
+    }
+
+    void Reach()
+    {
+        if (reached) return;
         if (PlayerHealth.Instance && PlayerHealth.Instance.IsDead) return;
         reached = true;
         if (LevelDirector.Instance) LevelDirector.Instance.ReachCheckpoint(id);

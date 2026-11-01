@@ -393,12 +393,12 @@ public static class FlowSetup
             },
         };
 
-        // Nivel 2 · Edificio: tres generadores; cada uno atrae una oleada. Luego, la salida.
+        // Nivel 2 · Distrito Central: tres generadores; cada uno atrae una oleada. Luego, el puente.
         static LevelPreset Level2() => new LevelPreset
         {
             title = "NIVEL 2",
-            subtitle = "EDIFICIO",
-            intro = "Estás dentro del edificio. La reja de salida es eléctrica: activa los tres generadores. " +
+            subtitle = "DISTRITO CENTRAL",
+            intro = "Llegaste al Distrito Central. La reja del puente es eléctrica: activa los tres generadores. " +
                     "El ruido va a atraerlos... y aquí hay corredores. Son rápidos, no los dejes acercarse.",
             Waves = () => new List<WaveDefinition>
             {
@@ -412,9 +412,22 @@ public static class FlowSetup
                 {
                     kind = StepKind.Recolectar, eventId = "generador", amount = 3, firstWave = 0, wavePerEvent = true,
                     text = "Activa los generadores {0}/{1}",
-                    radioOnComplete = "Los tres generadores están en línea y la reja se abrió. ¡Sal de ahí!",
+                    radioOnComplete = "Los generadores están en línea: la reja del puente ya tiene corriente. Se abre con la " +
+                                      "tarjeta roja del puesto de control; la dejaron en el estacionamiento del norte.",
                 },
-                new ObjectiveStep { kind = StepKind.LlegarA, text = "Llega a la salida ({0} m)" },
+                new ObjectiveStep
+                {
+                    kind = StepKind.Recolectar, eventId = "tarjeta_roja", amount = 1,
+                    text = "Consigue la tarjeta roja (estacionamiento norte)",
+                    radioOnComplete = "La tienes. Ve a la reja del puente y ábrela con la tarjeta.",
+                },
+                new ObjectiveStep
+                {
+                    kind = StepKind.Recolectar, eventId = "puerta_roja", amount = 1,
+                    text = "Abre la reja del puente con la tarjeta roja",
+                    radioOnComplete = "¡La reja está abierta! Cruza el puente, Marco.",
+                },
+                new ObjectiveStep { kind = StepKind.LlegarA, text = "Cruza el puente para salir ({0} m)" },
             },
         };
 

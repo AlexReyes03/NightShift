@@ -27,7 +27,12 @@ public static class NightShiftLevelBuilder
     // Zona jugable: rectángulo en XZ (centro y medio tamaño).
     struct Region { public Vector2 center, half; public Region(float cx, float cz, float hx, float hz) { center = new Vector2(cx, cz); half = new Vector2(hx, hz); } }
 
-    struct M { public string name; public Vector3 pos; public M(string n, float x, float z) { name = n; pos = new Vector3(x, 0, z); } }
+    // Marcador: nombre, posición XZ y (opcional) giro y escala (la reja del puente usa escala para ser un portón ancho).
+    struct M
+    {
+        public string name; public Vector3 pos; public float yaw; public Vector3 scale;
+        public M(string n, float x, float z, float yaw = 0f, Vector3? scale = null) { name = n; pos = new Vector3(x, 0, z); this.yaw = yaw; this.scale = scale ?? Vector3.one; }
+    }
 
     // ------------------------------------------------------------------ Nivel 2
     [MenuItem("NightShift/Levels/Build Nivel 2 (Distrito Central)")]
@@ -37,7 +42,10 @@ public static class NightShiftLevelBuilder
         var markers = new List<M>
         {
             new M("Marker_Generator_1", 119, 45), new M("Marker_Generator_2", 47, 47), new M("Marker_Generator_3", -39, -71),
-            new M("Marker_Exit", -118, 1),
+            // Salida: la reja del puente (requiere la tarjeta roja del estacionamiento norte) y, detrás, el puente.
+            new M("Marker_Keycard_Roja", 52, 52),
+            new M("Marker_Door_Roja", -112, 1, yaw: 90f, scale: new Vector3(12f, 1.4f, 1f)),
+            new M("Marker_Exit", -128, 1),
             new M("Marker_Checkpoint_1", 40, -60), new M("Marker_Checkpoint_2", -60, 0),
             new M("Marker_Weapon_Rifle", 6, -138),
             new M("Marker_Medkit_1", 90, -88), new M("Marker_Medkit_2", 40, 40), new M("Marker_Medkit_3", -45, -60),
@@ -130,7 +138,7 @@ public static class NightShiftLevelBuilder
         var player = PlacePlayer(scene, start, yaw);
 
         var root = ResetMarkersRoot(scene);
-        foreach (var m in markers) Place(root, m.name, m.pos, snap: true);
+        foreach (var m in markers) Place(root, m.name, m.pos, snap: true, m.yaw, m.scale);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -289,11 +297,13 @@ public static class NightShiftLevelBuilder
         return new GameObject("Markers").transform;
     }
 
-    static void Place(Transform root, string name, Vector3 pos, bool snap)
+    static void Place(Transform root, string name, Vector3 pos, bool snap, float yaw = 0f, Vector3? scale = null)
     {
         var go = new GameObject(name);
         go.transform.SetParent(root);
         go.transform.position = snap ? Snap(pos) : pos;
+        go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        go.transform.localScale = scale ?? Vector3.one;
     }
 
     // Ajusta un punto XZ al NavMesh (o al suelo) para que nada quede dentro de un edificio o flotando.

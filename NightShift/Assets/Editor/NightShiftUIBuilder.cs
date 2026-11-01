@@ -523,6 +523,7 @@ public static class NightShiftUIBuilder
         Part("Abajo", new Vector2(0, -11), new Vector2(2, 8));
         Part("Izq", new Vector2(-11, 0), new Vector2(8, 2));
         Part("Der", new Vector2(11, 0), new Vector2(8, 2));
+        c.gameObject.AddComponent<CrosshairSpread>(); // se abre al caminar, correr y disparar
     }
 
     // =====================================================================
