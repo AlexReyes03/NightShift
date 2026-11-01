@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class Menu_Rotate : MonoBehaviour
 {
-    [Header("Configuración Suave")]
+    [Header("ConfiguraciÃ³n Suave")]
     [SerializeField] private float velocidadRotacion = 30f;
     [SerializeField] private float suavizado = 2f;
 
@@ -10,10 +10,10 @@ public class Menu_Rotate : MonoBehaviour
 
     void Update()
     {
-        // Incrementar ángulo objetivo
+        // Incrementar Ã¡ngulo objetivo
         anguloObjetivo += velocidadRotacion * Time.deltaTime;
 
-        // Rotación suave interpolada
+        // RotaciÃ³n suave interpolada
         Quaternion rotacionObjetivo = Quaternion.Euler(anguloObjetivo, 0, 0);
         transform.localRotation = Quaternion.Lerp(transform.rotation, rotacionObjetivo, suavizado * Time.deltaTime);
     }

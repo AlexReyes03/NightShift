@@ -3,47 +3,71 @@
 Documentación técnica de las partes principales del proyecto (`NightShift/`).
 
 - **Motor**: Unity 6000.0.77f1, Universal Render Pipeline
-- **Plataforma**: Android / Meta Quest (`com.UTEZ.NightShift`, Android mínimo API 24) con OpenXR y Oculus
-- **Paquetes clave** (`Packages/manifest.json`): XR Interaction Toolkit (vía `com.unity.feature.vr`), Input System 1.19, AI Navigation 2.0 (NavMesh), Cinemachine 3.1, Splines, Timeline, TextMeshPro, Recorder
+- **Plataforma**: PC Standalone (macOS / Windows), teclado y ratón, en primera persona
+- **Paquetes clave** (`Packages/manifest.json`): Input System 1.19 (lectura directa de `Keyboard.current` / `Mouse.current`), AI Navigation 2.0 (NavMesh), Cinemachine 3.1, Splines, Timeline, TextMeshPro, Recorder
+- **Ya no se usan**: `com.unity.feature.vr`, XR Interaction Toolkit, OpenXR / Oculus, ni las carpetas `Assets/XR/`, `Assets/XRI/` y `Assets/Samples/` (Starter Assets de XRI). Se están eliminando del proyecto.
 
 ## Escenas
 
-Ambas escenas están en *Build Settings* en este orden:
+Las tres escenas están en *Build Settings* en este orden:
 
 | # | Escena | Propósito |
 |---|---|---|
-| 0 | `Assets/Scenes/Nivel_Start.unity` | Menú / tutorial de disparo |
-| 1 | `Assets/Scenes/Nivel_Game.unity` | Partida: defender la barricada 2 minutos |
+| 0 | `Assets/Scenes/Nivel_Title.unity` | Pantalla de inicio: logo de NightShift Studio, botones **JUGAR** / **SALIR** (`Menu_Title`) |
+| 1 | `Assets/Scenes/Nivel_Start.unity` | Menú 3D / tutorial de disparo |
+| 2 | `Assets/Scenes/Nivel_Game.unity` | Partida: defender la barricada 2 minutos |
 
 Las demás escenas (`Models/PolygonApocalypse/Scenes`, `PolygonParticleFX/Scenes/Demo.unity`) son demos de los paquetes de assets y no forman parte del juego.
 
 ## Flujo del juego
 
 ```
-Nivel_Start
-  └─ Disparar objetivo "Ready" ×6   (Menu_Ready)
-       └─ aparece objetivo "Start" + spline hacia la puerta
-            └─ Disparar "Start"     (Menu_Start) → anim "Anim_Sphere_End" → 3.5 s
-                 └─ Nivel_Game
-                      ├─ Zombies_Manager: anim "Anim_Sphere_Start", temporizador 120 s, pool de 12 zombies
-                      ├─ Zombies caminan hacia los targets (barricada) y la golpean
-                      ├─ ¿Temporizador llega a 0? → EndMatch(): éxito, zombies mueren, barricada sin collider
-                      └─ ¿Barricada a 0 de vida? → End_Fail(): fallo, zombies van al jugador
-                           └─ GoToMenu(): 3 s + anim de esfera + 3.5 s → Nivel_Start
+Nivel_Title
+  └─ JUGAR (Menu_Title.Play)          SALIR → Application.Quit()
+       └─ Nivel_Start
+            └─ Disparar objetivo "Ready" ×6   (Menu_Ready)
+                 └─ aparece objetivo "Start" + spline hacia la puerta
+                      └─ Disparar "Start"     (Menu_Start) → anim "Anim_Sphere_End" → 3.5 s
+                           └─ Nivel_Game
+                                ├─ Zombies_Manager: anim "Anim_Sphere_Start", temporizador 120 s, pool de 12 zombies
+                                ├─ Zombies caminan hacia los targets (barricada) y la golpean
+                                ├─ ¿Temporizador llega a 0? → EndMatch(): éxito, zombies mueren, barricada sin collider
+                                └─ ¿Barricada a 0 de vida? → End_Fail(): fallo, zombies van al jugador
+                                     └─ GoToMenu(): 3 s + anim de esfera + 3.5 s → Nivel_Start
+
+En Nivel_Start y Nivel_Game: Esc → Pause_Menu (Reanudar / Menú principal → Nivel_Title / Salir)
+```
+
+## El jugador (`Player`)
+
+En `Nivel_Start` y `Nivel_Game` el antiguo *XR Origin* se reemplazó por un objeto **`Player`**:
+
+```
+Player                 CharacterController + FPS_PlayerController + FPS_Weapon
+└─ Main Camera         a 1.6 m de altura (cameraPivot, aimOrigin del revólver)
+   ├─ Revólver         viewmodel pegado a la cámara (Revolver_Controller, láser apagado)
+   └─ Esfera_Invertida fundido a negro entre escenas
+HUD (Canvas en Screen Space)  mira (crosshair), tiempo, menú de pausa (Pause_Menu)
 ```
 
 ## Scripts (`Assets/Scripts/`)
 
 ### Jugador y armas
 
+**`FPS_PlayerController.cs`** — Movimiento en primera persona (requiere `CharacterController`).
+- **WASD / flechas** para caminar (`walkSpeed` 3.5), **Shift** para correr (`sprintSpeed` 6), **Espacio** para saltar (`jumpHeight` 1 m, `gravity` −19.6).
+- **Ratón** para mirar: gira el cuerpo en Y y la cámara (`cameraPivot`) en X, limitado a ±80°. Sensibilidad `mouseSensitivity` (0.12 °/px).
+- `static bool InputEnabled`: si es `false` se ignora el input (lo usa `Pause_Menu`). La gravedad sigue aplicándose.
+- `static LockCursor(bool)`: bloquea y oculta el cursor (o lo libera). Se bloquea al iniciar la escena.
+
+**`FPS_Weapon.cs`** — Con **clic izquierdo** llama a `Revolver_Controller.PullTrigger()`. Si no tiene asignado el revólver, lo busca en sus hijos. No dispara si `InputEnabled` es `false`.
+
 **`Revolver_Controller.cs`** — Arma principal. Requiere un `LineRenderer`.
-- `PullTrigger()`: se conecta al evento *Activate* del XR Grab Interactable. Respeta `shotCooldown` (0.35 s); si se dispara antes, suena `sfx_Block`.
-- `Shoot()`: animación `Anim_Revolver_Shoot`, sonido, y un **Raycast** desde `muzzleTransform`. Si golpea un `Zombie_Hitbox` → efecto de sangre + daño (`damage` = 35); si no → efecto de humo.
-- Láser: en `Update()` dibuja la mira láser y mueve el punto `hitDot` al lugar de impacto.
+- `PullTrigger()`: lo llama `FPS_Weapon` (antes era el evento *Activate* del XR Grab Interactable). Respeta `shotCooldown` (0.35 s); si se dispara antes, suena `sfx_Block`.
+- `Shoot()`: animación `Anim_Revolver_Shoot`, sonido, y un **Raycast**. Si `aimOrigin` está asignado (la cámara), el rayo sale del **centro de la pantalla**, así que el disparo pega donde está la mira; si no, sale de `muzzleTransform`. Si golpea un `Zombie_Hitbox` → efecto de sangre + daño (`damage` = 35); si no → efecto de humo.
+- Láser: `laserEnabled` dibuja la mira láser y mueve `hitDot`; en primera persona está **apagado** (se usa la mira del HUD).
 - Efectos con *pool* de 2 partículas de sangre y 2 de humo (sin `Instantiate` en cada disparo).
 - `isMenu = true` en el menú: permite activar los objetivos con tag `Ready` y `Start`.
-
-**`HideHandOnGrab.cs`** — Oculta el modelo de la mano cuando el interactor agarra un objeto (el revólver) y la vuelve a mostrar al soltarlo.
 
 ### Zombies
 
@@ -65,7 +89,7 @@ Nivel_Start
 - Asigna los `targets` de forma cíclica, para que los zombies se repartan alrededor de la barricada.
 - Cuando un zombie muere se recicla y **reaparece inmediatamente**: siempre hay 12 zombies activos.
 - Temporizador `matchDuration` (60 s por defecto en código; en `Nivel_Game` está configurado a **120 s**) mostrado en `txt_Time` como `m:ss`.
-- `EndMatch()` (victoria) y `End_Fail()` (derrota) → `GoToMenu()`.
+- `EndMatch()` (victoria) y `End_Fail()` (derrota) → `GoToMenu()` (regresa a `Nivel_Start`).
 
 ### Objetivos del jugador
 
@@ -76,26 +100,47 @@ Nivel_Start
 
 **`IDamageable.cs`** — Interfaz común `TakeDamage(amount, hitPoint, hitNormal)`, implementada por `Zombie_Hitbox` y `Object_Hitbox`.
 
-### Menú y ambiente
+### Menús, UI y ambiente
 
 | Script | Función |
 |---|---|
+| `Menu_Title.cs` | Pantalla de inicio (`Nivel_Title`). Libera el cursor y restaura `timeScale`. `Play()` carga `firstScene` (`Nivel_Start`); `Quit()` cierra el juego (o detiene Play en el editor). |
+| `Pause_Menu.cs` | **Esc** alterna la pausa: `Time.timeScale = 0`, `AudioListener.pause`, desactiva `InputEnabled`, libera el cursor y muestra `panel`. Botones: `Resume()` (Reanudar), `GoToTitle()` (Menú principal → `Nivel_Title`), `Quit()` (Salir). Si el jugador pierde el cursor al hacer clic fuera de la ventana, lo vuelve a bloquear. Al destruirse restaura `timeScale` y el audio. |
 | `Menu_Ready.cs` | Cuenta los disparos al objetivo *Ready*; al 6.º oculta el contenedor y activa *Start* y la spline hacia la puerta. |
 | `Menu_Start.cs` | Desactiva el objetivo, reproduce `Anim_Sphere_End` y carga `Nivel_Game` tras 3.5 s. |
 | `Menu_Rotate.cs` | Rotación continua y suave de un objeto del menú. |
 | `FlickeringLight.cs` | Parpadeo aleatorio de una luz (ambiente de terror), con apagones ocasionales. |
 
-La **esfera invertida** (`Models/Esfera_Invertida.fbx`, animaciones en `Animations/Sphere_Start`) rodea la cámara y sirve como fundido a negro entre escenas.
+La **esfera invertida** (`Models/Esfera_Invertida.fbx`, animaciones en `Animations/Sphere_Start`) rodea la cámara (es hija de la cámara del `Player`) y sirve como fundido a negro entre escenas.
+
+## Herramientas de editor (`Assets/Editor/`)
+
+Se ejecutan desde el menú **NightShift** de Unity y se pueden volver a correr sin problema.
+
+| Script | Menú | Qué hace |
+|---|---|---|
+| `NightShiftFPSConverter.cs` | *NightShift → Convert Scenes To First Person* | En `Nivel_Start` y `Nivel_Game` reemplaza el XR Origin por el `Player` (CharacterController + cámara a 1.6 m, revólver como viewmodel, HUD), quita los componentes de XR y convierte el canvas del HUD de la partida a *Screen Space*. |
+| `NightShiftUIBuilder.cs` | *NightShift → Build Title Scene* | Construye `Nivel_Title` (logo y botones JUGAR / SALIR) y el HUD de primera persona: mira (crosshair) y menú de pausa. |
+
+## Identidad visual (NightShift Studio)
+
+| Recurso | Ubicación |
+|---|---|
+| Logo (PNG) | `Assets/Img/Logo/NightShiftStudio_Logo.png` y `NightShiftStudio_Logo_SinHalo.png` |
+| Logo (vector) | `docs/branding/nightshift_studio_logo.svg` y `nightshift_studio_logo_sin_halo.svg` |
+| Fuentes | `Assets/Fonts/NightShiftStudio/`: **Creepster** (OFL) e **Irish Grover** (Apache 2.0), con sus licencias |
 
 ## Configuración del proyecto relevante
 
+- **Build target**: PC, Mac & Linux Standalone (macOS / Windows).
 - **Tags**: `Zombie_Hit` (ataque del zombie), `Ready`, `Start` (objetivos del menú), `VideoCam`.
 - **Layers**: `Zombie` (capa 6), además de las predeterminadas.
 - **NavMesh**: los zombies necesitan un NavMesh horneado en `Nivel_Game`. Si cambian el escenario, vuelvan a hornearlo (*AI Navigation → NavMesh Surface → Bake*).
-- **Input**: `Assets/InputSystem_Actions.inputactions` y los Starter Assets de XRI.
+- **Input**: los scripts de primera persona leen directamente el teclado y el ratón con el Input System (`Keyboard.current`, `Mouse.current`); no dependen de un `.inputactions`.
 
 ## Notas para el equipo
 
-- Algunos scripts (`FlickeringLight`, `Menu_Rotate`, `Object_Hitbox`, `Revolver_Controller`, `Zombies_Manager`) guardan los acentos de los comentarios con una codificación antigua y se ven como `�`. Si los editan, guárdenlos en **UTF-8**.
+- Todos los scripts están en **UTF-8** (sin BOM, salvo `Zombie_Controller`). Si los editan, guárdenlos con esa codificación.
 - `Zombie_Controller.damage` (20) no se usa. El daño real a la barricada está fijo en `Object_Hitbox` (15 por golpe).
 - `Zombies_Manager.poolSize` es privado (12). Para cambiar la dificultad hay que editarlo en código, o hacerlo `[SerializeField]`.
+- Si cambian la jerarquía del `Player` o del HUD a mano, tengan en cuenta que volver a correr las herramientas de `Assets/Editor/` puede regenerarla.

@@ -10,7 +10,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     [Header("Health Bar Settings")]
     public bool showHealthBar = true;
     public GameObject healthBarPrefab; // Prefab de la barra de vida
-    public Vector3 healthBarOffset = new Vector3(0, 2f, 0); // PosiciÛn sobre el objeto
+    public Vector3 healthBarOffset = new Vector3(0, 2f, 0); // Posici√≥n sobre el objeto
 
     private float currentHealth;
     private Slider healthSlider;
@@ -44,7 +44,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
                 healthSlider.value = currentHealth;
             }
 
-            // Ocultar si est· al m·ximo
+            // Ocultar si est√° al m√°ximo
             if (currentHealth >= maxHealth)
             {
                 healthBarInstance.SetActive(true);
@@ -81,7 +81,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
         {
             healthSlider.value = currentHealth;
 
-            // Mostrar la barra cuando recibe daÒo
+            // Mostrar la barra cuando recibe da√±o
             if (healthBarInstance != null && !healthBarInstance.activeInHierarchy)
             {
                 healthBarInstance.SetActive(true);
@@ -107,7 +107,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
 
     }
 
-    // Para que la barra de vida siempre mire hacia la c·mara
+    // Para que la barra de vida siempre mire hacia la c√°mara
     //void LateUpdate()
     //{
     //    if (healthBarInstance != null)

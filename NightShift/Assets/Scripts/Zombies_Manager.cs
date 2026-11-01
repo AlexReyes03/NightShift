@@ -22,7 +22,7 @@ public class Zombies_Manager : MonoBehaviour
     private List<Zombie_Controller> activeZombies = new List<Zombie_Controller>();
     private bool matchEnded = false;
 
-    private int targetIndex = 0; // índice secuencial para los targets
+    private int targetIndex = 0; // Ã­ndice secuencial para los targets
     private int auxIndex = 0;
 
     [Header("SFX")]

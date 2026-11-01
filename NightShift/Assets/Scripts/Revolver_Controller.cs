@@ -10,6 +10,8 @@ public class Revolver_Controller : MonoBehaviour
 
     [Header("Disparo (Raycast)")]
     public Transform muzzleTransform;
+    [Tooltip("Primera persona: si se asigna (la camara), el raycast sale de aqui y pega donde esta la mira.")]
+    public Transform aimOrigin;
     public float range = 100f;
     public float damage = 35f;
     public LayerMask hitMask = ~0;
@@ -20,7 +22,7 @@ public class Revolver_Controller : MonoBehaviour
     public AudioSource sfx_Block;
     float nextShotTime = 0f;
 
-    [Header("Láser (LineRenderer)")]
+    [Header("LÃ¡ser (LineRenderer)")]
     public bool laserEnabled = true;
     public Transform hitDot;
     public float laserStartWidth = 0.0025f;
@@ -126,7 +128,8 @@ public class Revolver_Controller : MonoBehaviour
         if (sFX_Shoot && sFX_Shoot.clip) sFX_Shoot.PlayOneShot(sFX_Shoot.clip);
         if (!muzzleTransform) return;
 
-        Ray ray = new Ray(muzzleTransform.position, muzzleTransform.forward);
+        Transform origin = aimOrigin ? aimOrigin : muzzleTransform;
+        Ray ray = new Ray(origin.position, origin.forward);
 
         if (Physics.Raycast(ray, out RaycastHit hit, range, hitMask, triggerMode))
         {
