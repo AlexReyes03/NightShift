@@ -30,8 +30,22 @@ public static class AudioSetup
         if (scene.name != "Nivel_Title") SetupSfx(scene, isMenu);
         SetupFootsteps(scene);
         SetupButtons(scene);
+        MuteWeaponBackupSounds(scene);
         EditorSceneManager.MarkSceneDirty(scene);
         Debug.Log($"[AudioSetup] Audio listo en {scene.name}");
+    }
+
+    // GameSfx ya reproduce el disparo con GameEvents.ShotFired; el sonido de respaldo del arma se vacía
+    // para que no suene dos veces.
+    static void MuteWeaponBackupSounds(Scene scene)
+    {
+        foreach (var root in scene.GetRootGameObjects())
+            foreach (var vm in root.GetComponentsInChildren<WeaponViewmodel>(true))
+            {
+                if (!vm.shotAudio) continue;
+                vm.shotAudio = null;
+                EditorUtility.SetDirty(vm);
+            }
     }
 
     [MenuItem("NightShift/Apply Audio To Title")]

@@ -77,7 +77,9 @@ public class ExplosiveBarrel : MonoBehaviour, IDamageable
             GameObject fx = Instantiate(explosionFxPrefab, center, Quaternion.identity);
             Destroy(fx, fxLifetime);
         }
+        // Sonido: el clip propio si se asignó; si no, el de la librería de efectos del juego.
         if (explosionClip) AudioSource.PlayClipAtPoint(explosionClip, center);
+        else GameSfx.PlayExplosion(center);
 
         DealDamage(center);
 
