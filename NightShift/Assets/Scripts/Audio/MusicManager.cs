@@ -212,7 +212,7 @@ public class MusicManager : MonoBehaviour
     // Mueve el volumen de cada fuente hacia su objetivo (crossfade lineal).
     void UpdateVolumes()
     {
-        float mix = musicVolume * (AudioListener.pause ? pausedVolumeFactor : 1f);
+        float mix = musicVolume * GameSettings.MusicVolume * (AudioListener.pause ? pausedVolumeFactor : 1f);
         float step = (crossfadeTime > 0f ? 1f / crossfadeTime : 100f) * musicVolume * Time.unscaledDeltaTime;
 
         bool bossActive = Current == MusicContext.Jefe;

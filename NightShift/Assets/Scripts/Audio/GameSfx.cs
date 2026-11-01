@@ -169,7 +169,7 @@ public class GameSfx : MonoBehaviour
         if (clip == null) return;
         AudioSource s = Take(pool2D, ref next2D);
         s.clip = clip;
-        s.volume = volume;
+        s.volume = volume * GameSettings.SfxVolume;
         s.pitch = pitch + Random.Range(-pitchJitter, pitchJitter);
         s.Play();
     }
@@ -181,7 +181,7 @@ public class GameSfx : MonoBehaviour
         AudioSource s = Take(pool3D, ref next3D);
         s.transform.position = position;
         s.clip = clip;
-        s.volume = volume;
+        s.volume = volume * GameSettings.SfxVolume;
         s.pitch = pitch + Random.Range(-pitchJitter, pitchJitter);
         s.Play();
     }

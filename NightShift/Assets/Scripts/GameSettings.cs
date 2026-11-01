@@ -10,6 +10,8 @@ public static class GameSettings
     const string KeyFullscreen = "opt_fullscreen";
     const string KeyQuality = "opt_quality";
     const string KeyHeadBob = "opt_head_bob";
+    const string KeyMusic = "opt_music";
+    const string KeySfx = "opt_sfx";
 
     public static readonly string[] QualityNames = { "BAJA", "MEDIA", "ALTA" };
 
@@ -38,6 +40,19 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetFloat(KeyVolume, 0.8f);
         set { PlayerPrefs.SetFloat(KeyVolume, Mathf.Clamp01(value)); PlayerPrefs.Save(); ApplyAudio(); }
+    }
+
+    // Volumen de la música y de los efectos (GDD §16: general / música / efectos), 0 – 1.
+    public static float MusicVolume
+    {
+        get => PlayerPrefs.GetFloat(KeyMusic, 1f);
+        set { PlayerPrefs.SetFloat(KeyMusic, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+    }
+
+    public static float SfxVolume
+    {
+        get => PlayerPrefs.GetFloat(KeySfx, 1f);
+        set { PlayerPrefs.SetFloat(KeySfx, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
     public static bool Fullscreen

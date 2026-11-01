@@ -351,15 +351,18 @@ public static class NightShiftUIBuilder
     // Panel de opciones compartido (menú principal y pausa).
     static GameObject BuildOptionsPanel(RectTransform parent, Kit kit, Vector2 anchor, Vector2 pos, UnityAction onBack)
     {
-        var panel = CreatePanel("Panel_Opciones", parent, anchor, pos, new Vector2(760, 640), kit, "OPCIONES");
+        var panel = CreatePanel("Panel_Opciones", parent, anchor, pos, new Vector2(760, 860), kit, "OPCIONES");
         var opts = panel.AddComponent<Options_Panel>();
         var prt = (RectTransform)panel.transform;
 
         float y = -150f;
         var sens = CreateSliderRow(prt, kit, "SENSIBILIDAD DEL RATÓN", y, out var sensValue); y -= 80f;
-        var inv = CreateToggleRow(prt, kit, "INVERTIR EJE Y", y); y -= 70f;
-        var vol = CreateSliderRow(prt, kit, "VOLUMEN GENERAL", y, out var volValue); y -= 80f;
-        var full = CreateToggleRow(prt, kit, "PANTALLA COMPLETA", y); y -= 86f;
+        var inv = CreateToggleRow(prt, kit, "INVERTIR EJE Y", y); y -= 64f;
+        var bob = CreateToggleRow(prt, kit, "BALANCEO DE CÁMARA", y); y -= 70f;
+        var vol = CreateSliderRow(prt, kit, "VOLUMEN GENERAL", y, out var volValue); y -= 70f;
+        var mus = CreateSliderRow(prt, kit, "MÚSICA", y, out var musValue); y -= 70f;
+        var fx = CreateSliderRow(prt, kit, "EFECTOS", y, out var fxValue); y -= 70f;
+        var full = CreateToggleRow(prt, kit, "PANTALLA COMPLETA", y); y -= 80f;
 
         var quality = CreateMenuButton(prt, "Btn_Calidad", "CALIDAD: ALTA", kit.title, new Vector2(660, 62), TextAlignmentOptions.Left);
         TopLeft((RectTransform)quality.transform, new Vector2(50, y), new Vector2(660, 62));
@@ -372,11 +375,17 @@ public static class NightShiftUIBuilder
 
         opts.sensitivity = sens; opts.sensitivityValue = sensValue;
         opts.invertY = inv;
+        opts.headBob = bob;
+        opts.music = mus; opts.musicValue = musValue;
+        opts.sfx = fx; opts.sfxValue = fxValue;
         opts.volume = vol; opts.volumeValue = volValue;
         opts.fullscreen = full;
         opts.qualityLabel = qualityText;
         UnityEventTools.AddPersistentListener(sens.onValueChanged, opts.OnSensitivity);
         UnityEventTools.AddPersistentListener(inv.onValueChanged, opts.OnInvertY);
+        UnityEventTools.AddPersistentListener(bob.onValueChanged, opts.OnHeadBob);
+        UnityEventTools.AddPersistentListener(mus.onValueChanged, opts.OnMusic);
+        UnityEventTools.AddPersistentListener(fx.onValueChanged, opts.OnSfx);
         UnityEventTools.AddPersistentListener(vol.onValueChanged, opts.OnVolume);
         UnityEventTools.AddPersistentListener(full.onValueChanged, opts.OnFullscreen);
 
