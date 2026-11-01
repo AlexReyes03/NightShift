@@ -80,6 +80,16 @@ public static class NightShiftVerify
                          .Sum(t => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject));
             if (n > 0) Debug.LogWarning($"[NightShiftVerify] {n} scripts faltantes en {s.path}");
             total += n;
+
+            // Textos de la UI de NightShift que quedaron con la fuente por defecto de TMP.
+            var defaultFont = TMPro.TMP_Settings.defaultFontAsset;
+            foreach (var tmp in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<TMPro.TMP_Text>(true)))
+            {
+                bool ours = tmp.GetComponentInParent<Pause_Menu>(true) || tmp.GetComponentInParent<Canvas>(true)?.name == "Canvas_Title"
+                            || s.path.EndsWith("Nivel_Title.unity");
+                if (ours && (tmp.font == null || tmp.font == defaultFont))
+                    Debug.LogError($"[NightShiftVerify] '{tmp.name}' en {s.path} usa la fuente por defecto en lugar de Creepster/Irish Grover");
+            }
         }
         return total;
     }
@@ -102,6 +112,22 @@ public static class NightShiftVerify
         foreach (var r in cam.GetComponentsInChildren<Renderer>(true))
             if (r.name.Contains("Esfera") || r.transform.parent && r.transform.parent.name.Contains("Esfera")) r.enabled = false;
 
+        string baseName = Path.GetFileNameWithoutExtension(scenePath);
+        Capture(cam, Path.Combine(dir, baseName + ".png"));
+
+        // Letreros del menú: una foto extra mirando a cada uno.
+        foreach (var signName in new[] { "Canvas_Controls", "Canvas_Instructions" })
+        {
+            var sign = GameObject.Find(signName);
+            if (!sign) continue;
+            cam.transform.LookAt(sign.transform.position);
+            Capture(cam, Path.Combine(dir, baseName + "_" + signName + ".png"));
+        }
+        // No se guarda la escena: los cambios de arriba son solo para la foto.
+    }
+
+    static void Capture(Camera cam, string file)
+    {
         Canvas.ForceUpdateCanvases();
         const int W = 1600, H = 900;
         var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
@@ -115,12 +141,10 @@ public static class NightShiftVerify
         tex.Apply();
         cam.targetTexture = prev;
         RenderTexture.active = null;
-        var file = Path.Combine(dir, Path.GetFileNameWithoutExtension(scenePath) + ".png");
         File.WriteAllBytes(file, tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
         rt.Release();
         Debug.Log($"[NightShiftVerify] Captura {file}");
-        // No se guarda la escena: los cambios de arriba son solo para la foto.
     }
 
     static string GetArg(string name)

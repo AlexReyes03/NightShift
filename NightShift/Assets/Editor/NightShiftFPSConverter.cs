@@ -24,6 +24,7 @@ public static class NightShiftFPSConverter
     const string GameScene = "Assets/Scenes/Nivel_Game.unity";
 
     const float EyeHeight = 1.6f;
+    const float FpsShotCooldown = 0.2f; // VR: 0.35 s con dos revólveres
     static readonly Vector3 ViewmodelMuzzleOffset = new Vector3(0.20f, -0.17f, 0.50f);
 
     [MenuItem("NightShift/Convert Scenes To First Person")]
@@ -33,7 +34,11 @@ public static class NightShiftFPSConverter
         {
             ConvertScene(StartScene, isMenu: true);
             ConvertScene(GameScene, isMenu: false);
-            NightShiftUIBuilder.BuildTitleScene();
+            // Solo se crea si no existe: reconstruirla en la misma sesión que las otras escenas
+            // la dejaba con la fuente por defecto de TMP (LiberationSans) en el build.
+            // Para regenerarla a propósito: NightShift → Build Title Scene.
+            if (!System.IO.File.Exists("Assets/Scenes/Nivel_Title.unity"))
+                NightShiftUIBuilder.BuildTitleScene();
             Debug.Log("[NightShiftFPS] Conversión terminada.");
         }
         catch (Exception e)
@@ -55,6 +60,7 @@ public static class NightShiftFPSConverter
             StripXR(scene);
             foreach (var g in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Revolver_Controller>(true)))
                 if (g.aimOrigin) StripPhysics(g);
+            Polish(scene, isMenu);
             EditorSceneManager.SaveScene(scene);
             return;
         }
@@ -159,6 +165,7 @@ public static class NightShiftFPSConverter
         else ConvertGameHUD(scene);
 
         NightShiftUIBuilder.CreateGameplayHUD();
+        Polish(scene, isMenu);
 
         EditorSceneManager.MarkSceneDirty(scene);
         if (!EditorSceneManager.SaveScene(scene)) throw new Exception($"No se pudo guardar {path}");
@@ -190,6 +197,123 @@ public static class NightShiftFPSConverter
         if (lr) lr.enabled = false;
         if (gun.hitDot) gun.hitDot.gameObject.SetActive(false);
         EditorUtility.SetDirty(gun);
+    }
+
+    // ---------- Pulido después de jugar la versión de PC ----------
+
+    static void Polish(Scene scene, bool isMenu)
+    {
+        var hud = FindInScene(scene, "FPS_HUD");
+        if (hud) EnsureHint(hud, isMenu ? "Dispara 6 veces al <b>Target</b> que tienes enfrente para desbloquear la puerta." : null);
+        else Debug.LogWarning("[NightShiftFPS] No hay FPS_HUD en " + scene.path);
+
+        if (isMenu) PolishControlsSign(scene);
+        else CenterGameMessage(scene);
+
+        // En VR se jugaba con un revólver en cada mano; en PC hay uno solo.
+        // Para mantener la potencia de fuego parecida, el arma en mano dispara más rápido.
+        foreach (var gun in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Revolver_Controller>(true)))
+        {
+            if (!gun.aimOrigin) continue;
+            gun.shotCooldown = FpsShotCooldown;
+            EditorUtility.SetDirty(gun);
+        }
+        EditorSceneManager.MarkSceneDirty(scene);
+    }
+
+    // Texto de ayuda abajo al centro (HUD_Hint).
+    static void EnsureHint(GameObject hud, string startMessage)
+    {
+        var canvas = hud.GetComponentInChildren<Canvas>(true);
+        Transform parent = canvas ? canvas.transform : hud.transform;
+        var existing = parent.Find("Hint_Panel");
+        if (existing) UnityEngine.Object.DestroyImmediate(existing.gameObject);
+
+        var panel = new GameObject("Hint_Panel", typeof(RectTransform), typeof(Image));
+        panel.transform.SetParent(parent, false);
+        var prt = (RectTransform)panel.transform;
+        prt.anchorMin = prt.anchorMax = new Vector2(0.5f, 0f);
+        prt.pivot = new Vector2(0.5f, 0f);
+        prt.anchoredPosition = new Vector2(0f, 70f);
+        prt.sizeDelta = new Vector2(1300f, 90f);
+        var img = panel.GetComponent<Image>();
+        img.color = new Color(0.08f, 0.06f, 0.12f, 0.75f);
+        img.raycastTarget = false;
+        // El panel se ve solo cuando hay texto: CanvasGroup que sigue la opacidad del texto.
+        var group = panel.AddComponent<CanvasGroup>();
+        group.blocksRaycasts = false;
+        group.alpha = 0f; // HUD_Hint lo muestra cuando hay mensaje
+
+        var textGo = new GameObject("Txt_Hint", typeof(RectTransform));
+        textGo.transform.SetParent(panel.transform, false);
+        var trt = (RectTransform)textGo.transform;
+        trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+        trt.offsetMin = new Vector2(24, 8); trt.offsetMax = new Vector2(-24, -8);
+        var tmp = textGo.AddComponent<TextMeshProUGUI>();
+        var font = NightShiftUIBuilder.GetBodyFont();
+        if (font) tmp.font = font;
+        tmp.fontSize = 34;
+        tmp.enableAutoSizing = true; tmp.fontSizeMin = 20; tmp.fontSizeMax = 34;
+        tmp.color = new Color(0.945f, 0.91f, 0.843f);
+        tmp.alignment = TextAlignmentOptions.Center;
+        tmp.richText = true;
+        tmp.raycastTarget = false;
+        tmp.text = "";
+
+        var hint = panel.AddComponent<HUD_Hint>();
+        hint.text = tmp;
+        hint.startMessage = startMessage;
+        EditorUtility.SetDirty(hint);
+    }
+
+    // Letrero "CONTROLES" del menú: fuera el control de Meta Quest y los textos en columna.
+    static void PolishControlsSign(Scene scene)
+    {
+        var sign = FindInScene(scene, "Canvas_Controls");
+        if (!sign) { Debug.LogWarning("[NightShiftFPS] No se encontró Canvas_Controls"); return; }
+        var img = sign.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Img_Controls");
+        if (img) img.gameObject.SetActive(false);
+
+        TMP_Text Get(string n) => sign.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(t => t.name == n);
+        var aim = Get("Txt_Instructions_1");
+        var goal = Get("Txt_Instructions_1 (1)");
+        var move = Get("Txt_Instructions_1 (2)");
+        TMP_FontAsset font = goal ? goal.font : null;
+        Material mat = goal ? goal.fontSharedMaterial : null;
+
+        void Row(TMP_Text t, float y, float h, string text, float maxSize)
+        {
+            if (!t) return;
+            var rt = t.rectTransform;
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(700f, h);
+            if (font) { t.font = font; if (mat) t.fontSharedMaterial = mat; }
+            t.text = text;
+            t.richText = true;
+            t.alignment = TextAlignmentOptions.Center;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 14f;
+            t.fontSizeMax = maxSize;
+            EditorUtility.SetDirty(t);
+        }
+        Row(aim, 20f, 80f, "<b>RATÓN</b>: apuntar con la mira   ·   <b>CLIC IZQUIERDO</b>: disparar", 34f);
+        Row(move, -55f, 60f, "<b>WASD</b>: caminar  ·  <b>SHIFT</b>: correr  ·  <b>ESPACIO</b>: saltar  ·  <b>ESC</b>: pausa", 28f);
+        Row(goal, -130f, 70f, "Dispara 6 veces al <b>Target</b> que tienes enfrente y después a la puerta de <b>SALIDA</b>.", 28f);
+    }
+
+    // El mensaje "Sobrevive durante 2 minutos" tiene una animación que mueve anchoredPosition.y de -433 a 89:
+    // con el ancla arriba quedaba fuera de pantalla; con el ancla al centro sube desde abajo hasta el centro.
+    static void CenterGameMessage(Scene scene)
+    {
+        var mgr = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Zombies_Manager>(true)).FirstOrDefault();
+        if (!mgr || !mgr.txt_Message_1) return;
+        var rt = mgr.txt_Message_1.GetComponent<RectTransform>();
+        if (!rt) return;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(1400f, 80f);
+        EditorUtility.SetDirty(rt);
     }
 
     // El arma en mano no debe tener física: si conserva el Rigidbody se cae por gravedad.

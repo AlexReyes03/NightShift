@@ -106,7 +106,8 @@ HUD (Canvas en Screen Space)  mira (crosshair), tiempo, menú de pausa (Pause_Me
 |---|---|
 | `Menu_Title.cs` | Pantalla de inicio (`Nivel_Title`). Libera el cursor y restaura `timeScale`. `Play()` carga `firstScene` (`Nivel_Start`); `Quit()` cierra el juego (o detiene Play en el editor). |
 | `Pause_Menu.cs` | **Esc** alterna la pausa: `Time.timeScale = 0`, `AudioListener.pause`, desactiva `InputEnabled`, libera el cursor y muestra `panel`. Botones: `Resume()` (Reanudar), `GoToTitle()` (Menú principal → `Nivel_Title`), `Quit()` (Salir). Si el jugador pierde el cursor al hacer clic fuera de la ventana, lo vuelve a bloquear. Al destruirse restaura `timeScale` y el audio. |
-| `Menu_Ready.cs` | Cuenta los disparos al objetivo *Ready*; al 6.º oculta el contenedor y activa *Start* y la spline hacia la puerta. |
+| `Menu_Ready.cs` | Cuenta los disparos al objetivo *Ready* (muestra "Target n / 6"); al 6.º oculta el contenedor, activa *Start* (la puerta de **SALIDA**, unos 64° a la derecha del jugador) y la spline hacia la puerta, y avisa en pantalla hacia dónde girar. |
+| `HUD_Hint.cs` | Texto de ayuda abajo al centro (`HUD_Hint.Show(mensaje, segundos)`), con fondo que aparece y se desvanece. `startMessage` se muestra al entrar a la escena. Lo crea el conversor dentro de `FPS_HUD`. |
 | `Menu_Start.cs` | Desactiva el objetivo, reproduce `Anim_Sphere_End` y carga `Nivel_Game` tras 3.5 s. |
 | `Menu_Rotate.cs` | Rotación continua y suave de un objeto del menú. |
 | `FlickeringLight.cs` | Parpadeo aleatorio de una luz (ambiente de terror), con apagones ocasionales. |
