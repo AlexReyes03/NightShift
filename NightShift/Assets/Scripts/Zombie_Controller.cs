@@ -39,6 +39,12 @@ public class Zombie_Controller : MonoBehaviour
     // Zombies abatidos en la partida (lo usa la prueba automática).
     public static int Kills;
 
+    // CONTRATO (lo completa la rama mejoras/jugador-ia; GDD §12).  Mantener estas firmas públicas.
+    public ZombieType type = ZombieType.Caminante;
+    public bool IsDead => isDead;
+    public virtual void Configure(ZombieType t) { type = t; }        // vida, velocidad y daño según el tipo
+    public virtual void Knockback(Vector3 direction, float force) { } // empuje del golpe cuerpo a cuerpo
+
     void Awake()
     {
         if (!agent) agent = GetComponent<NavMeshAgent>();

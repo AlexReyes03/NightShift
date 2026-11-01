@@ -211,6 +211,13 @@ public static class NightShiftFPSConverter
         if (isMenu) PolishControlsSign(scene);
         else CenterGameMessage(scene);
 
+        // Sistemas de cada área (ramas mejoras/*). Cada uno agrega y conecta sus componentes.
+        CombatSetup.Apply(scene, isMenu);
+        PlayerSetup.Apply(scene, isMenu);
+        FlowSetup.Apply(scene, isMenu);
+        AudioSetup.Apply(scene, isMenu);
+        BossSetup.Apply(scene, isMenu);
+
         // En VR se jugaba con un revólver en cada mano; en PC hay uno solo.
         // Para mantener la potencia de fuego parecida, el arma en mano dispara más rápido.
         foreach (var gun in scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Revolver_Controller>(true)))

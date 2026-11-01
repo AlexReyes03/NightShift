@@ -115,6 +115,9 @@ public class Zombies_Manager : MonoBehaviour
         activeZombies.Add(z);
     }
 
+    // CONTRATO (lo completa la rama mejoras/flujo-hud): aparece un zombie de un tipo en una posición (lo usa el jefe).
+    public Zombie_Controller SpawnAt(ZombieType type, Vector3 position) { return null; }
+
     public void RecycleZombie(Zombie_Controller z)
     {
         z.gameObject.SetActive(false);
