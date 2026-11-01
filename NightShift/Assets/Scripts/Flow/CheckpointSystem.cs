@@ -1,0 +1,96 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Checkpoints (GDD §24): se guardan EN MEMORIA durante la sesión, no en disco.
+//
+// Decisión de diseño: "Reintentar desde checkpoint" NO recarga la escena. Se regresa al jugador al checkpoint
+// dentro del mismo mundo. Así las puertas abiertas, los generadores activados, los objetos de objetivo ya
+// recogidos y los spawners agotados se conservan solos (el mundo no se reinicia), y aquí solo hace falta
+// guardar el estado del jugador: posición, vida, armadura, armas y munición.
+// Lo que sí se deshace al reintentar: las oleadas que estaban a medias (Zombies_Manager.ResetForCheckpoint).
+public static class CheckpointSystem
+{
+    public class Snapshot
+    {
+        public string scene;
+        public string id;
+        public Vector3 position;
+        public float yaw;
+        public float health;
+        public float armor;
+        public bool hasWeapons;
+        public WeaponManager.State weapons;
+        public bool[] clearedWaves;   // oleadas agotadas al pasar por el checkpoint
+        public int objectiveStep;     // paso del objetivo al pasar por el checkpoint
+    }
+
+    static Snapshot last;
+
+    // Hay checkpoint de la escena actual.
+    public static bool HasCheckpoint => last != null && last.scene == SceneManager.GetActiveScene().name;
+    public static Snapshot Last => HasCheckpoint ? last : null;
+
+    public static void Clear() => last = null;
+
+    // Toma la foto del estado actual del jugador.
+    public static void Capture(string id, int objectiveStep)
+    {
+        var player = FindPlayer();
+        var health = PlayerHealth.Instance;
+        var weapons = WeaponManager.Instance;
+
+        last = new Snapshot
+        {
+            scene = SceneManager.GetActiveScene().name,
+            id = id,
+            position = player ? player.position : Vector3.zero,
+            yaw = player ? player.eulerAngles.y : 0f,
+            health = health ? health.Health : 100f,
+            armor = health ? health.Armor : 0f,
+            hasWeapons = weapons != null,
+            weapons = weapons ? weapons.GetState() : default,
+            clearedWaves = Zombies_Manager.Instance ? Zombies_Manager.Instance.GetClearedWaves() : null,
+            objectiveStep = objectiveStep,
+        };
+    }
+
+    // Regresa al jugador al checkpoint. GDD §6: la vida vuelve a 100 y la munición al valor guardado.
+    public static bool RestorePlayer()
+    {
+        if (!HasCheckpoint) return false;
+        var s = last;
+
+        var player = FindPlayer();
+        if (player)
+        {
+            // El CharacterController sobrescribe la posición si está activo: se apaga para teletransportar.
+            var cc = player.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            player.SetPositionAndRotation(s.position, Quaternion.Euler(0f, s.yaw, 0f));
+            if (cc) cc.enabled = true;
+
+            // Por si la muerte apagó el control del jugador.
+            var fps = player.GetComponent<FPS_PlayerController>();
+            if (fps) fps.enabled = true;
+        }
+
+        var health = PlayerHealth.Instance;
+        if (health)
+        {
+            health.Restore(health.maxHealth, s.armor);
+            // Avisar al HUD de los valores restaurados.
+            GameEvents.RaiseHealthChanged(health.Health, health.maxHealth);
+            GameEvents.RaiseArmorChanged(health.Armor, health.maxArmor);
+        }
+
+        if (s.hasWeapons && WeaponManager.Instance) WeaponManager.Instance.SetState(s.weapons);
+        return true;
+    }
+
+    static Transform FindPlayer()
+    {
+        if (PlayerHealth.Instance) return PlayerHealth.Instance.transform;
+        var fps = Object.FindFirstObjectByType<FPS_PlayerController>();
+        return fps ? fps.transform : null;
+    }
+}
