@@ -12,7 +12,7 @@ using UnityEngine.AI;
 [RequireComponent(typeof(NavMeshAgent))]
 public class Zombie_Controller : MonoBehaviour
 {
-    public enum State { Idle, Siege, Chase, Attack, Search, Dead }
+    public enum State { Idle, Siege, Chase, Attack, Search, Charge, Dead }
 
     // Valores de un tipo de zombie (tabla del GDD §12).
     [System.Serializable]
@@ -50,6 +50,16 @@ public class Zombie_Controller : MonoBehaviour
     public float zigzagInterval = 0.5f;      // Corredor
     public float zigzagAmplitude = 1.5f;
     public float turnSpeed = 8f;
+
+    [Header("Embestida del Tanque (GDD §20)")]
+    public float chargeMinDistance = 6f;
+    public float chargeMaxDistance = 10f;
+    public float chargeSpeedMultiplier = 4f;   // 1.8 m/s × 4 ≈ 7 m/s
+    public float chargeMaxDuration = 1.6f;
+    public float chargeCooldown = 6f;
+    float chargeUntil, nextChargeTime;
+    bool chargeHit;
+    Vector3 chargeTarget;
 
     [Header("Golpes y botín")]
     public float knockbackDuration = 0.25f;
@@ -209,6 +219,7 @@ public class Zombie_Controller : MonoBehaviour
             case State.Chase: UpdateChase(dist); break;
             case State.Attack: UpdateAttack(dist); break;
             case State.Search: UpdateSearch(dist); break;
+            case State.Charge: UpdateCharge(dist); break;
         }
     }
 
@@ -262,6 +273,8 @@ public class Zombie_Controller : MonoBehaviour
             return;
         }
 
+        if (CanCharge(dist)) { StartCharge(); return; }
+
         // ¿Lo perdió? (lejos o sin camino durante 5 s). Si fue provocado o cayó la barricada no lo suelta.
         bool lost = !ForcedOnPlayer && (dist > loseSightDistance || !PathToPlayerComplete());
         if (lost)
@@ -309,6 +322,48 @@ public class Zombie_Controller : MonoBehaviour
             PlayerHealth.Instance.TakeDamage(stats.damage, transform.position);
     }
 
+    // ---- Embiste (solo Tanque): a 6–10 m con línea directa corre hacia donde estaba el jugador.
+    bool CanCharge(float dist)
+    {
+        if (type != ZombieType.Tanque || Time.time < nextChargeTime) return false;
+        if (dist < chargeMinDistance || dist > chargeMaxDistance) return false;
+        Vector3 eye = transform.position + Vector3.up * 1.2f;
+        Vector3 to = (player.position + Vector3.up * 1f) - eye;
+        // Línea recta: nada entre el tanque y el jugador (se ignoran triggers).
+        return !Physics.Raycast(eye, to.normalized, out var hit, to.magnitude, ~0, QueryTriggerInteraction.Ignore)
+               || hit.collider.transform.IsChildOf(player);
+    }
+
+    void StartCharge()
+    {
+        SetState(State.Charge);
+        chargeHit = false;
+        chargeTarget = player.position + (player.position - transform.position).normalized * 2f; // se pasa de largo
+        chargeUntil = Time.time + chargeMaxDuration;
+        nextChargeTime = Time.time + chargeCooldown;
+        if (agent && agent.enabled) agent.speed = stats.speed * chargeSpeedMultiplier;
+        if (animator) animator.SetTrigger(AttackParam);
+        GameEvents.RaiseZombieAttacked(type, transform.position);
+        MoveTo(chargeTarget);
+    }
+
+    void UpdateCharge(float dist)
+    {
+        if (!PlayerAlive) { EndCharge(); GiveUp(); return; }
+        // Golpe único si lo alcanza durante la embestida.
+        if (!chargeHit && dist <= stats.attackRange + 0.6f && PlayerHealth.Instance)
+        {
+            chargeHit = true;
+            PlayerHealth.Instance.TakeDamage(stats.damage, transform.position);
+        }
+        if (Time.time >= chargeUntil || ReachedDestination()) { EndCharge(); SetState(State.Chase); }
+    }
+
+    void EndCharge()
+    {
+        if (agent && agent.enabled) agent.speed = stats.speed;
+    }
+
     void StartSearch()
     {
         SetState(State.Search);
@@ -344,7 +399,7 @@ public class Zombie_Controller : MonoBehaviour
         if (state == newState) return;
         state = newState;
         faceGoal = false;
-        SetChasing(state == State.Chase || state == State.Attack);
+        SetChasing(state == State.Chase || state == State.Attack || state == State.Charge);
     }
 
     void SetChasing(bool value)
