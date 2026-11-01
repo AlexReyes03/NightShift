@@ -149,7 +149,7 @@ public class Zombie_Controller : MonoBehaviour
     void ApplyType()
     {
         stats = StatsFor(type);
-        health = stats.maxHealth;
+        health = stats.maxHealth * Difficulty.EnemyHealthMultiplier; // GDD §19: modos Fácil / Normal / Difícil
         if (agent)
         {
             agent.speed = stats.speed;
@@ -319,7 +319,7 @@ public class Zombie_Controller : MonoBehaviour
         yield return new WaitForSeconds(hitDelay);
         if (IsDead || !PlayerAlive || !PlayerHealth.Instance) yield break;
         if (Vector3.Distance(transform.position, player.position) <= stats.attackRange + 0.5f)
-            PlayerHealth.Instance.TakeDamage(stats.damage, transform.position);
+            PlayerHealth.Instance.TakeDamage(stats.damage * Difficulty.EnemyDamageMultiplier, transform.position);
     }
 
     // ---- Embiste (solo Tanque): a 6–10 m con línea directa corre hacia donde estaba el jugador.
@@ -354,7 +354,7 @@ public class Zombie_Controller : MonoBehaviour
         if (!chargeHit && dist <= stats.attackRange + 0.6f && PlayerHealth.Instance)
         {
             chargeHit = true;
-            PlayerHealth.Instance.TakeDamage(stats.damage, transform.position);
+            PlayerHealth.Instance.TakeDamage(stats.damage * Difficulty.EnemyDamageMultiplier, transform.position);
         }
         if (Time.time >= chargeUntil || ReachedDestination()) { EndCharge(); SetState(State.Chase); }
     }

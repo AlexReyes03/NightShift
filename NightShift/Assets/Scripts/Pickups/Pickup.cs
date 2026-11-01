@@ -97,7 +97,7 @@ public class Pickup : MonoBehaviour
         {
             case PickupKind.Botiquin: return health.Heal(Amount);
             case PickupKind.Chaleco: return health.AddArmor(Amount);
-            default: return WeaponManager.Instance && WeaponManager.Instance.AddAmmo(ammoType, Amount);
+            default: return WeaponManager.Instance && WeaponManager.Instance.AddAmmo(ammoType, Mathf.Max(1, Mathf.RoundToInt(Amount * Difficulty.AmmoMultiplier)));
         }
     }
 

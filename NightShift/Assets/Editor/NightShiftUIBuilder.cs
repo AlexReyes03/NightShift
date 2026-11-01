@@ -294,13 +294,21 @@ public static class NightShiftUIBuilder
         var logic = new GameObject("Menu_Title").AddComponent<Menu_Title>();
         logic.mainPanel = main.gameObject;
 
-        string[] labels = { "NUEVA PARTIDA", "OPCIONES", "CRÉDITOS", "SALIR" };
-        UnityAction[] actions = { logic.Play, logic.ShowOptions, logic.ShowCredits, logic.Quit };
+        // CONTINUAR solo se ve si hay partida guardada (Menu_Title lo oculta); el layout cierra el hueco.
+        var layout = menu.AddComponent<VerticalLayoutGroup>();
+        layout.spacing = 10f;
+        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childControlWidth = false; layout.childControlHeight = false;
+        layout.childForceExpandWidth = false; layout.childForceExpandHeight = false;
+
+        string[] labels = { "CONTINUAR", "NUEVA PARTIDA", "OPCIONES", "CRÉDITOS", "SALIR" };
+        UnityAction[] actions = { logic.Continue, logic.NewGame, logic.ShowOptions, logic.ShowCredits, logic.Quit };
         for (int i = 0; i < labels.Length; i++)
         {
-            var b = CreateMenuButton(mrt, "Btn_" + labels[i].Replace(" ", ""), labels[i], kit.title, new Vector2(560, 74), TextAlignmentOptions.Left);
-            TopLeft((RectTransform)b.transform, new Vector2(0, -i * 86f), new Vector2(560, 74));
+            var b = CreateMenuButton(mrt, "Btn_" + labels[i].Replace(" ", ""), labels[i], kit.title, new Vector2(560, 68), TextAlignmentOptions.Left);
+            TopLeft((RectTransform)b.transform, new Vector2(0, -i * 78f), new Vector2(560, 68));
             UnityEventTools.AddPersistentListener(b.onClick, actions[i]);
+            if (i == 0) logic.continueButton = b.gameObject;
         }
 
         // --- Opciones y créditos: ocupan la columna izquierda en lugar del título y el menú

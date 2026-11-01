@@ -171,7 +171,8 @@ public class BossController : MonoBehaviour, IDamageable
     public void Activate()
     {
         if (state != BossState.Dormido) return;
-        // El integrador puede cambiar healthMultiplier después de Awake: se aplica al empezar.
+        // La vida del jefe sigue el modo de dificultad elegido (GDD §19).
+        healthMultiplier = Difficulty.EnemyHealthMultiplier;
         if (!tookDamage) RecalculateMaxHealth();
 
         FindTarget();
