@@ -20,10 +20,14 @@ public static class GameEvents
     public static event Action<WeaponType> ShotFired;
     public static event Action<bool> ShotHit;                     // (fue a la cabeza)
     public static event Action WeaponUnlocked;
+    public static event Action<WeaponType> DryFire;                // gatillo con cargador vacío
+    public static event Action<bool> MeleeSwung;                  // (golpeó a alguien)
 
     // ---------------- Enemigos
     public static event Action<ZombieType, bool> ZombieKilled;    // (tipo, a la cabeza)
     public static event Action<int> ChasingCountChanged;          // zombies persiguiendo al jugador (música de combate)
+    public static event Action<ZombieType, Vector3> ZombieAlerted;  // un zombie detectó al jugador (grito)
+    public static event Action<ZombieType, Vector3> ZombieAttacked; // un zombie lanzó un ataque
 
     // ---------------- Nivel / flujo
     public static event Action<int, int> WaveStarted;             // (oleada, total de oleadas)
@@ -33,6 +37,9 @@ public static class GameEvents
     public static event Action<string, string> RadioMessage;      // (quién habla, texto)
     public static event Action<bool> GameEnded;                   // true = victoria
     public static event Action<float, int> BossHealthChanged;     // (0–1, fase); valor < 0 = ocultar barra
+    public static event Action<string> PickupCollected;           // "botiquin", "chaleco", "municion", "arma", "tarjeta"...
+    public static event Action<string> Interacted;                // id del objeto usado ("puerta", "generador"...)
+    public static event Action<string> CheckpointReached;         // id del checkpoint
 
     public static void RaiseHealthChanged(float cur, float max) => HealthChanged?.Invoke(cur, max);
     public static void RaiseArmorChanged(float cur, float max) => ArmorChanged?.Invoke(cur, max);
@@ -45,9 +52,13 @@ public static class GameEvents
     public static void RaiseShotFired(WeaponType w) => ShotFired?.Invoke(w);
     public static void RaiseShotHit(bool headshot) => ShotHit?.Invoke(headshot);
     public static void RaiseWeaponUnlocked() => WeaponUnlocked?.Invoke();
+    public static void RaiseDryFire(WeaponType w) => DryFire?.Invoke(w);
+    public static void RaiseMeleeSwung(bool hit) => MeleeSwung?.Invoke(hit);
 
     public static void RaiseZombieKilled(ZombieType t, bool headshot) => ZombieKilled?.Invoke(t, headshot);
     public static void RaiseChasingCountChanged(int n) => ChasingCountChanged?.Invoke(n);
+    public static void RaiseZombieAlerted(ZombieType t, Vector3 p) => ZombieAlerted?.Invoke(t, p);
+    public static void RaiseZombieAttacked(ZombieType t, Vector3 p) => ZombieAttacked?.Invoke(t, p);
 
     public static void RaiseWaveStarted(int wave, int total) => WaveStarted?.Invoke(wave, total);
     public static void RaiseObjectiveChanged(string text) => ObjectiveChanged?.Invoke(text);
@@ -56,6 +67,9 @@ public static class GameEvents
     public static void RaiseRadioMessage(string who, string text) => RadioMessage?.Invoke(who, text);
     public static void RaiseGameEnded(bool victory) => GameEnded?.Invoke(victory);
     public static void RaiseBossHealthChanged(float t, int phase) => BossHealthChanged?.Invoke(t, phase);
+    public static void RaisePickupCollected(string kind) => PickupCollected?.Invoke(kind);
+    public static void RaiseInteracted(string id) => Interacted?.Invoke(id);
+    public static void RaiseCheckpointReached(string id) => CheckpointReached?.Invoke(id);
 
     // Suscriptores de una escena anterior que ya no existen.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -64,10 +78,10 @@ public static class GameEvents
     public static void Clear()
     {
         HealthChanged = null; ArmorChanged = null; PlayerDamaged = null; PlayerDied = null;
-        AmmoChanged = null; WeaponChanged = null; ReloadStateChanged = null; ShotFired = null; ShotHit = null; WeaponUnlocked = null;
-        ZombieKilled = null; ChasingCountChanged = null;
+        AmmoChanged = null; WeaponChanged = null; ReloadStateChanged = null; ShotFired = null; ShotHit = null; WeaponUnlocked = null; DryFire = null; MeleeSwung = null;
+        ZombieKilled = null; ChasingCountChanged = null; ZombieAlerted = null; ZombieAttacked = null;
         WaveStarted = null; ObjectiveChanged = null; ObjectiveEvent = null; InteractPrompt = null; RadioMessage = null;
-        GameEnded = null; BossHealthChanged = null;
+        GameEnded = null; BossHealthChanged = null; PickupCollected = null; Interacted = null; CheckpointReached = null;
     }
 }
 
