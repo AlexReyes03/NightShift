@@ -34,6 +34,9 @@ public static class NightShiftFPSConverter
         {
             ConvertScene(StartScene, isMenu: true);
             ConvertScene(GameScene, isMenu: false);
+            // Niveles 2 y 3 (los crea NightShiftLevelBuilder ya con Player): solo reciben HUD y sistemas.
+            foreach (var extra in new[] { "Assets/Scenes/Nivel_2.unity", "Assets/Scenes/Nivel_3.unity" })
+                if (System.IO.File.Exists(extra)) ConvertScene(extra, isMenu: false);
             // Solo se crea si no existe: reconstruirla en la misma sesión que las otras escenas
             // la dejaba con la fuente por defecto de TMP (LiberationSans) en el build.
             // Para regenerarla a propósito: NightShift → Build Title Scene.
