@@ -164,7 +164,6 @@ public static class NightShiftFPSConverter
         if (isMenu) UpdateMenuInstructions(scene);
         else ConvertGameHUD(scene);
 
-        NightShiftUIBuilder.CreateGameplayHUD();
         Polish(scene, isMenu);
 
         EditorSceneManager.MarkSceneDirty(scene);
@@ -203,6 +202,8 @@ public static class NightShiftFPSConverter
 
     static void Polish(Scene scene, bool isMenu)
     {
+        // HUD con el estilo del juego (se reconstruye cada vez: mira + pausa con opciones).
+        NightShiftUIBuilder.CreateGameplayHUD();
         var hud = FindInScene(scene, "FPS_HUD");
         if (hud) EnsureHint(hud, isMenu ? "Dispara 6 veces al <b>Target</b> que tienes enfrente para desbloquear la puerta." : null);
         else Debug.LogWarning("[NightShiftFPS] No hay FPS_HUD en " + scene.path);
@@ -237,7 +238,7 @@ public static class NightShiftFPSConverter
         prt.anchoredPosition = new Vector2(0f, 70f);
         prt.sizeDelta = new Vector2(1300f, 90f);
         var img = panel.GetComponent<Image>();
-        img.color = new Color(0.08f, 0.06f, 0.12f, 0.75f);
+        img.color = new Color(0.04f, 0.05f, 0.06f, 0.82f);
         img.raycastTarget = false;
         // El panel se ve solo cuando hay texto: CanvasGroup que sigue la opacidad del texto.
         var group = panel.AddComponent<CanvasGroup>();
@@ -254,7 +255,7 @@ public static class NightShiftFPSConverter
         if (font) tmp.font = font;
         tmp.fontSize = 34;
         tmp.enableAutoSizing = true; tmp.fontSizeMin = 20; tmp.fontSizeMax = 34;
-        tmp.color = new Color(0.945f, 0.91f, 0.843f);
+        tmp.color = new Color(0.925f, 0.937f, 0.945f);
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.richText = true;
         tmp.raycastTarget = false;

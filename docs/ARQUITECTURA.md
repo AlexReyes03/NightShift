@@ -13,7 +13,7 @@ Las tres escenas están en *Build Settings* en este orden:
 
 | # | Escena | Propósito |
 |---|---|---|
-| 0 | `Assets/Scenes/Nivel_Title.unity` | Pantalla de inicio: logo de NightShift Studio, botones **JUGAR** / **SALIR** (`Menu_Title`) |
+| 0 | `Assets/Scenes/Nivel_Title.unity` | Menú principal con el estilo del juego (GDD §16 y §21): **Nueva partida**, **Opciones**, **Créditos**, **Salir** (`Menu_Title`). El logo de NightShift Studio aparece como casa desarrolladora. |
 | 1 | `Assets/Scenes/Nivel_Start.unity` | Menú 3D / tutorial de disparo |
 | 2 | `Assets/Scenes/Nivel_Game.unity` | Partida: defender la barricada 2 minutos |
 
@@ -23,7 +23,7 @@ Las demás escenas (`Models/PolygonApocalypse/Scenes`, `PolygonParticleFX/Scenes
 
 ```
 Nivel_Title
-  └─ JUGAR (Menu_Title.Play)          SALIR → Application.Quit()
+  └─ NUEVA PARTIDA (Menu_Title.Play)   OPCIONES · CRÉDITOS · SALIR → Application.Quit()
        └─ Nivel_Start
             └─ Disparar objetivo "Ready" ×6   (Menu_Ready)
                  └─ aparece objetivo "Start" + spline hacia la puerta
@@ -104,8 +104,11 @@ HUD (Canvas en Screen Space)  mira (crosshair), tiempo, menú de pausa (Pause_Me
 
 | Script | Función |
 |---|---|
-| `Menu_Title.cs` | Pantalla de inicio (`Nivel_Title`). Libera el cursor y restaura `timeScale`. `Play()` carga `firstScene` (`Nivel_Start`); `Quit()` cierra el juego (o detiene Play en el editor). |
-| `Pause_Menu.cs` | **Esc** alterna la pausa: `Time.timeScale = 0`, `AudioListener.pause`, desactiva `InputEnabled`, libera el cursor y muestra `panel`. Botones: `Resume()` (Reanudar), `GoToTitle()` (Menú principal → `Nivel_Title`), `Quit()` (Salir). Si el jugador pierde el cursor al hacer clic fuera de la ventana, lo vuelve a bloquear. Al destruirse restaura `timeScale` y el audio. |
+| `Menu_Title.cs` | Menú principal (`Nivel_Title`). Libera el cursor y restaura `timeScale`. `Play()` carga `firstScene` (`Nivel_Start`); `ShowOptions()` / `ShowCredits()` / `ShowMain()` cambian de panel (Esc regresa); `Quit()` cierra el juego. |
+| `GameSettings.cs` | Opciones guardadas en **PlayerPrefs** (GDD §24): sensibilidad del ratón, invertir eje Y, volumen general, pantalla completa y calidad (Baja / Media / Alta). Se aplican al arrancar el juego y al cambiar. |
+| `Options_Panel.cs` | Panel de opciones (menú principal y pausa): sliders y toggles conectados a `GameSettings`. |
+| `Title_Background.cs` | Fondo animado del menú: acercamiento lento a la foto del escenario y parpadeo de luz roja de emergencia. |
+| `Pause_Menu.cs` | **Esc** alterna la pausa: `Time.timeScale = 0`, `AudioListener.pause`, desactiva `InputEnabled`, libera el cursor y muestra `panel`. Botones (GDD §16): `Resume()` (Continuar), `Restart()` (Reiniciar nivel), `ShowOptions()` (Opciones), `GoToTitle()` (Menú principal → `Nivel_Title`), `Quit()` (Salir). Si el jugador pierde el cursor al hacer clic fuera de la ventana, lo vuelve a bloquear. Al destruirse restaura `timeScale` y el audio. |
 | `Menu_Ready.cs` | Cuenta los disparos al objetivo *Ready* (muestra "Target n / 6"); al 6.º oculta el contenedor, activa *Start* (la puerta de **SALIDA**, unos 64° a la derecha del jugador) y la spline hacia la puerta, y avisa en pantalla hacia dónde girar. |
 | `HUD_Hint.cs` | Texto de ayuda abajo al centro (`HUD_Hint.Show(mensaje, segundos)`), con fondo que aparece y se desvanece. `startMessage` se muestra al entrar a la escena. Lo crea el conversor dentro de `FPS_HUD`. |
 | `Menu_Start.cs` | Desactiva el objetivo, reproduce `Anim_Sphere_End` y carga `Nivel_Game` tras 3.5 s. |
@@ -121,7 +124,7 @@ Se ejecutan desde el menú **NightShift** de Unity y se pueden volver a correr s
 | Script | Menú | Qué hace |
 |---|---|---|
 | `NightShiftFPSConverter.cs` | *NightShift → Convert Scenes To First Person* | En `Nivel_Start` y `Nivel_Game` reemplaza el XR Origin por el `Player` (CharacterController + cámara a 1.6 m, revólver como viewmodel, HUD), quita los componentes de XR y convierte el canvas del HUD de la partida a *Screen Space*. |
-| `NightShiftUIBuilder.cs` | *NightShift → Build Title Scene* | Construye `Nivel_Title` (logo y botones JUGAR / SALIR) y el HUD de primera persona: mira (crosshair) y menú de pausa. |
+| `NightShiftUIBuilder.cs` | *NightShift → Capture Menu Background* / *Build Title Scene* | Toma la foto del escenario para el fondo del menú, construye `Nivel_Title` (menú, opciones, créditos) y el HUD de primera persona (mira y pausa). Usa la dirección de arte del GDD. |
 | `NightShiftVerify.cs` | *NightShift → Verify Project* / *Build Player (PC)* | Pone el target en PC (Standalone), busca scripts faltantes en escenas y prefabs, y guarda una captura de cada escena del build. `BuildPlayer` compila el juego (por defecto en `NightShift/Builds/`, ignorada por git). |
 
 ### Prueba automática (`Scripts/Dev/NightShift_SmokeTest.cs`)
@@ -132,7 +135,17 @@ Solo se activa si el juego compilado se abre con `-nightshiftSmoke <carpeta>`; e
 NightShift.app/Contents/MacOS/NightShift -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -nightshiftSmoke /tmp/nightshift_smoke
 ```
 
-## Identidad visual (NightShift Studio)
+## Dirección de arte de la UI (GDD §21)
+
+| Recurso | Ubicación |
+|---|---|
+| Tipografías del juego | `Assets/Fonts/TurnoDeNoche/`: **Bebas Neue** (títulos y botones) y **Barlow Condensed** (texto), ambas OFL |
+| Colores | Acento rojo `#C0392B`, verde tóxico `#2ECC71`, paneles oscuros semitransparentes, paleta desaturada |
+| Fondo del menú | `Assets/Img/Menu/Menu_Background.png` (foto de `Nivel_Game`), degradado y viñeta |
+
+## Casa desarrolladora (NightShift Studio)
+
+Solo el logo del estudio usa su propia identidad (en el menú principal como "Un juego de", en el ícono de la app y en los letreros del escenario).
 
 | Recurso | Ubicación |
 |---|---|

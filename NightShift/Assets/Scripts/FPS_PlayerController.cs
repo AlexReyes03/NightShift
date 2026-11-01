@@ -49,7 +49,9 @@ public class FPS_PlayerController : MonoBehaviour
         if (InputEnabled)
         {
             // --- Mirar ---
-            Vector2 delta = mouse.delta.ReadValue() * mouseSensitivity;
+            // Sensibilidad base × multiplicador de Opciones; el eje Y se puede invertir.
+            Vector2 delta = mouse.delta.ReadValue() * (mouseSensitivity * GameSettings.Sensitivity);
+            if (GameSettings.InvertY) delta.y = -delta.y;
             transform.Rotate(0f, delta.x, 0f);
             pitch = Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
             if (cameraPivot) cameraPivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);

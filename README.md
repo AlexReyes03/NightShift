@@ -59,7 +59,7 @@ git clone git@github.com:AlexReyes03/NightShift.git
     │   ├── Audio/            Radio del helicóptero, disparo, zombies, ambiente
     │   ├── Models/           Assets de Synty (PolygonApocalypse, PolygonZombies, PolygonParticleFX) y esfera
     │   ├── Img/Logo/         Logo de NightShift Studio (PNG, con y sin halo)
-    │   ├── Fonts/            Incluye NightShiftStudio/ (Creepster e Irish Grover)
+    │   ├── Fonts/            TurnoDeNoche/ (Bebas Neue, Barlow Condensed) y NightShiftStudio/ (logo)
     │   └── Materials/
     ├── Packages/manifest.json
     └── ProjectSettings/
@@ -69,7 +69,7 @@ Qué **no** se sube (ver `.gitignore`): `Library/`, `Temp/`, `Logs/`, `obj/`, `U
 
 ## Resumen del juego
 
-1. **Inicio (`Nivel_Title`)**: logo de NightShift Studio con los botones **JUGAR** y **SALIR**.
+1. **Menú principal (`Nivel_Title`)**: Nueva partida, Opciones (sensibilidad, eje Y, volumen, pantalla completa, calidad), Créditos y Salir. Abajo a la derecha, el logo de NightShift Studio.
 2. **Menú / tutorial (`Nivel_Start`)**: el jugador dispara al objetivo **Ready** 6 veces; aparece el objetivo **Start**, y al dispararle se reproduce la transición de la esfera y se carga la partida.
 3. **Partida (`Nivel_Game`)**: los zombies aparecen y atacan la **barricada**. El jugador debe defenderla durante **2 minutos** (`matchDuration` = 120 s en la escena) hasta que llegue el helicóptero de extracción.
    - **Victoria**: se acaba el tiempo → radio de éxito, todos los zombies mueren, se regresa al menú.
@@ -84,7 +84,8 @@ La explicación completa de escenas, scripts y cómo se conectan está en **[doc
 | Asset | Ubicación | Licencia |
 |---|---|---|
 | Logo de NightShift Studio | `Assets/Img/Logo/NightShiftStudio_Logo.png` (+ `_SinHalo`), fuentes en `docs/branding/*.svg` | Propio del equipo |
-| Fuente Creepster | `Assets/Fonts/NightShiftStudio/` | SIL Open Font License (OFL) |
+| Fuentes Bebas Neue y Barlow Condensed (UI del juego) | `Assets/Fonts/TurnoDeNoche/` | SIL Open Font License (OFL) |
+| Fuente Creepster (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | SIL Open Font License (OFL) |
 | Fuente Irish Grover | `Assets/Fonts/NightShiftStudio/` | Apache 2.0 |
 | Polygon Apocalypse / Zombies / Particle FX | `Assets/Models/` | Synty Studios |
 

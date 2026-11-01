@@ -2,10 +2,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-// Esc pausa / reanuda. El panel tiene botones Reanudar, Menú principal y Salir.
+// Esc pausa / reanuda (GDD §16: Continuar, Reiniciar nivel, Opciones, Volver al menú).
 public class Pause_Menu : MonoBehaviour
 {
-    public GameObject panel;
+    public GameObject panel;          // fondo de la pausa
+    public GameObject buttonsGroup;   // botones principales de la pausa
+    public GameObject optionsPanel;   // panel de opciones dentro de la pausa
     public string titleScene = "Nivel_Title";
 
     bool paused;
@@ -19,7 +21,11 @@ public class Pause_Menu : MonoBehaviour
     {
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
-            SetPaused(!paused);
+        {
+            // Si están abiertas las opciones, Esc regresa a los botones de pausa.
+            if (paused && optionsPanel && optionsPanel.activeSelf) ShowButtons();
+            else SetPaused(!paused);
+        }
 
         // Si el jugador hizo clic fuera de la ventana y perdió el cursor, recuperarlo.
         var mouse = Mouse.current;
@@ -35,9 +41,28 @@ public class Pause_Menu : MonoBehaviour
         FPS_PlayerController.InputEnabled = !paused;
         FPS_PlayerController.LockCursor(!paused);
         if (panel) panel.SetActive(paused);
+        if (paused) ShowButtons();
     }
 
     public void Resume() => SetPaused(false);
+
+    public void Restart()
+    {
+        SetPaused(false);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    public void ShowOptions()
+    {
+        if (buttonsGroup) buttonsGroup.SetActive(false);
+        if (optionsPanel) optionsPanel.SetActive(true);
+    }
+
+    public void ShowButtons()
+    {
+        if (optionsPanel) optionsPanel.SetActive(false);
+        if (buttonsGroup) buttonsGroup.SetActive(true);
+    }
 
     public void GoToTitle()
     {
