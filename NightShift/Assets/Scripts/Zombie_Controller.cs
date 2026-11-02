@@ -297,7 +297,7 @@ public class Zombie_Controller : MonoBehaviour
 
         if (CanCharge(dist)) { StartCharge(); return; }
 
-        // ¿Lo perdió? (lejos o sin camino durante 5 s). Si fue provocado o cayó la barricada no lo suelta.
+        // ¿Lo perdió? (lejos o sin camino durante 5 s). Si recibió daño, o si es Tanque, no lo suelta.
         // GDD §20: el Tanque no lo suelta nunca; a los demás solo los mantiene pegados el haber recibido daño.
         bool lost = !provoked && type != ZombieType.Tanque
                     && (dist > loseSightDistance || !PathToPlayerComplete());

@@ -2,7 +2,7 @@
 
 Documentación técnica de la versión de la rama `dev-mejoras` (tutorial + 3 niveles + jefe). Las rutas son relativas a `NightShift/`.
 
-- **Motor**: Unity 6000.0.77f1. Render pipeline **Built-in** (el GDD dice URP, pero el proyecto no tiene el paquete URP instalado).
+- **Motor**: Unity 6000.0.77f1. Render pipeline **Built-in**, sin post-procesado (el GDD v1.1 decía URP; la v1.2 ya está corregida).
 - **Plataforma**: PC Standalone (Windows / macOS), teclado y ratón.
 - **Paquetes usados por el código**: Input System 1.19 (lectura directa de `Keyboard.current` / `Mouse.current`, sin `.inputactions`), AI Navigation 2.0 (`NavMeshSurface`, `NavMeshAgent`, `NavMeshObstacle`), TextMeshPro / uGUI. También están Cinemachine, Splines, Timeline y Recorder (heredados de la versión original).
 - **Idea general**: cada sistema es un `MonoBehaviour` pequeño; se comunican por un **bus de eventos estático** (`GameEvents`) y unos pocos singletons (`Instance`). Las escenas no se arman a mano: las **herramientas de editor** del menú *NightShift* las generan y conectan.
@@ -17,8 +17,8 @@ Documentación técnica de la versión de la rama `dev-mejoras` (tutorial + 3 ni
 |---|---|---|---|
 | 0 | `Assets/Scenes/Nivel_Title.unity` | Menú principal | `Menu_Title`, `Options_Panel`, `Title_Background`, `NewGameDialog`, `MusicManager` |
 | 1 | `Assets/Scenes/Nivel_Start.unity` | Tutorial (cuarto de seguridad) | `Player` sin daño, solo pistola (`WeaponManager.isMenu`), `Menu_Ready`, `Menu_Start`, `HUD_Hint` |
-| 2 | `Assets/Scenes/Nivel_Game.unity` | Nivel 1 · Calle Valle Gris | barricada (`Object_Hitbox`), oleadas, resistencia 120 s, llaves, salida |
-| 3 | `Assets/Scenes/Nivel_2.unity` | Nivel 2 · Distrito Central | 3 `Generator`, `Keycard` roja, `Door` roja, rifle |
+| 2 | `Assets/Scenes/Nivel_Game.unity` | Nivel 1 · Calle Valle Gris | barricada (`Object_Hitbox`), oleadas, resistencia 120 s, llaves, escopeta, salida |
+| 3 | `Assets/Scenes/Nivel_2.unity` | Nivel 2 · Distrito Central | rifle, 3 `Generator`, `Keycard` roja, `Door` roja, cerca perimetral, salida sobre el puente |
 | 4 | `Assets/Scenes/Nivel_3.unity` | Nivel 3 · Laboratorio Helix | tanques, `BossController`, `ExplosiveBarrel`, `BossPillar` |
 
 `SaveSystem.LevelScenes = { "Nivel_Game", "Nivel_2", "Nivel_3" }` define el orden de los niveles guardables (el tutorial no cuenta). Las escenas de `Models/*/Scenes` son demos de Synty; `Demo_City_Standard` es la base de los niveles 2 y 3.
@@ -40,7 +40,7 @@ Nivel_Game / Nivel_2 / Nivel_3  (LevelDirector ejecuta los ObjectiveStep en orde
  ├─ Start: aplica armas guardadas, MarkLevelReached, checkpoint "inicio", radio de introducción
  ├─ Checkpoint (trigger) → CheckpointSystem.Capture → "CHECKPOINT ALCANZADO"
  ├─ Vida = 0 → PlayerDied → EndGameController (1.5 s) → pantalla HAS MUERTO
- │     ├─ REINTENTAR DESDE CHECKPOINT → LevelDirector.RetryFromCheckpoint (sin recargar escena)
+ │     ├─ REINTENTAR DESDE CHECKPOINT → LevelDirector.RetryFromCheckpoint (sin recargar escena) → PlayerRespawned
  │     ├─ REINICIAR NIVEL → recarga la escena
  │     └─ MENÚ PRINCIPAL → Nivel_Title
  └─ último paso cumplido → CompleteLevel → SaveSystem.CompleteLevel → LevelCompleted
@@ -54,8 +54,8 @@ Pasos de objetivo de cada nivel (los define `FlowSetup.LevelPreset`):
 
 | Nivel | Pasos (`StepKind`) | Oleadas (`WaveDefinition`) |
 |---|---|---|
-| 1 | `SobrevivirOleadas` (2) → `Resistir` 120 s → `Recolectar llaves_auto` → `LlegarA` salida | Oleada 1: 4–5 caminantes (1.5 s) · Oleada 2: 5–6 caminantes (1.2 s) · Resistencia (endless): 3–4 caminantes + 2 corredores (1.0 s) |
-| 2 | `Recolectar generador ×3` (cada uno inicia su oleada) → `Recolectar tarjeta_roja` → `Recolectar puerta_roja` → `LlegarA` puente | Generador 1: 6–8 cam. + 2–3 corr. · Generador 2: 6–7 + 3–4 · Generador 3: 6–7 + 4–5 |
+| 1 | `SobrevivirOleadas` (2) → `Resistir` 120 s (al terminar, `Object_Hitbox.OpenPassage`) → `Recolectar llaves_auto` → `Recolectar arma_escopeta` → `LlegarA` salida | Oleada 1: 4–5 caminantes (1.5 s) · Oleada 2: 5–6 caminantes (1.2 s) · Resistencia (endless): 3–4 caminantes + 2 corredores (1.0 s) |
+| 2 | `Recolectar arma_rifle` → `Recolectar generador ×3` (cada uno inicia su oleada) → `Recolectar tarjeta_roja` → `Recolectar puerta_roja` → `LlegarA` puente | Generador 1: 6–8 cam. + 2–3 corr. · Generador 2: 6–7 + 3–4 · Generador 3: 6–7 + 4–5 |
 | 3 | `SobrevivirOleadas` (2) → `DerrotarJefe` | Laboratorios: 7–9 cam. + 4–6 corr. + 1 tanque · Contención: 6–8 cam. + 5–7 corr. + 2 tanques |
 
 ## 3. Bus de eventos (`Scripts/Core/GameEvents.cs`)
@@ -68,6 +68,7 @@ Clase estática con `event Action<...>`. Quien produce llama `GameEvents.RaiseX(
 | `ArmorChanged` | armadura, máx. | PlayerHealth, CheckpointSystem | GameHUD |
 | `PlayerDamaged` | posición del atacante, daño | PlayerHealth | GameHUD (indicador), CameraRecoil (sacudida), GameSfx |
 | `PlayerDied` | — | PlayerHealth | EndGameController, GameStats, BossController, CrosshairSpread, MusicManager, GameSfx |
+| `PlayerRespawned` | — | EndGameController (al reintentar) | GameHUD, MusicManager, ViewmodelCamera |
 | `AmmoChanged` | arma, cargador, reserva | WeaponManager | GameHUD |
 | `WeaponChanged` | arma | WeaponManager | GameHUD |
 | `ReloadStateChanged` | arma, recargando | WeaponManager | GameHUD, GameSfx |
@@ -85,7 +86,7 @@ Clase estática con `event Action<...>`. Quien produce llama `GameEvents.RaiseX(
 | `ObjectiveEvent` | id | Generator, KeyItem, Door, WeaponPickup, ObjectivePickup, ExitZone, Object_Hitbox, BossController, LevelDirector | LevelDirector (cuenta), GameSfx |
 | `InteractPrompt` | texto o null | PlayerInteractor | GameHUD |
 | `RadioMessage` | quién, texto | LevelDirector, Zombies_Manager, Object_Hitbox, BossArenaTrigger, BossController | GameHUD (HudRadio), GameSfx |
-| `GameEnded` | ¿victoria? | EndGameController | MusicManager, CrosshairSpread |
+| `GameEnded` | ¿victoria? | EndGameController | MusicManager, CrosshairSpread, GameHUD, ViewmodelCamera |
 | `BossHealthChanged` | 0–1, fase (< 0 = ocultar) | BossController | GameHUD, MusicManager |
 | `PickupCollected` | tipo | Pickup, KeyItem, WeaponPickup, ObjectivePickup | GameSfx |
 | `Interacted` | id | Door, Generator | GameSfx |
@@ -104,9 +105,10 @@ Jerarquía generada por `CombatSetup`/`PlayerSetup`:
 ```
 Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAttack · ImpactEffects
          PlayerHealth · PlayerDeathCamera · PlayerInventory · PlayerInteractor · PlayerFootsteps
-└─ Main Camera (1.7 m, near clip 0.05)  CameraRecoil
-   ├─ Revolver_FPS (pistola)   Weapon · WeaponViewmodel · MuzzleFlash · Revolver_Controller
-   ├─ Escopeta / Rifle         Weapon · WeaponViewmodel · MuzzleFlash (ocultos hasta recogerlos)
+└─ Main Camera (1.7 m, near clip 0.05, sin la capa Gun)  CameraRecoil
+   ├─ Camara_Arma              Camera (solo capa Gun, near clip 0.02) · ViewmodelCamera
+   ├─ Revolver_FPS (pistola)   Weapon · WeaponViewmodel · MuzzleFlash · Revolver_Controller (capa Gun)
+   ├─ Escopeta / Rifle         Weapon · WeaponViewmodel · MuzzleFlash (capa Gun; ocultos hasta recogerlos)
    └─ Esfera_Invertida         fundido a negro entre escenas
 ```
 
@@ -126,6 +128,7 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 | Script | Qué hace | API / valores |
 |---|---|---|
 | `WeaponData` | Datos serializables de cada arma; fábricas con los valores del GDD §5. | Pistola 15 daño, 3/s, 15+1, reserva 105, 50 m, recarga 1.2 s · Escopeta 12×8 perdigones, 6°, 1/s, 6+1, 42, 20 m, 2.0 s · Rifle 35, 9/s auto, 30+1, 210, 100 m, 1.8 s |
+| `ViewmodelCamera` | Segunda cámara que dibuja solo el arma encima de todo, para que no atraviese paredes. Copia el FOV de la principal (zoom del rifle) y se apaga en las pantallas de fin. | Escucha `GameEnded` y `PlayerRespawned` |
 | `Weapon` | Munición (cargador + recámara) y disparo: uno o varios `Raycast` desde el centro de la cámara con dispersión en cono; ignora al jugador y la barricada; aplica daño con `HitResolver`; lanza `ShotFired` / `ShotHit`. | `Fire(aim, isMenu, impacts)`, `CanReload`, `FinishReload`, `AddReserve`, `SetAmmo` |
 | `WeaponManager` | Lee el input (clic, R, 1/2/3, rueda), decide cuándo disparar, recarga (corrutina) y cambio de arma (corrutina 0.5 s: baja/sube). Gatillo en vacío → `DryFire` + recarga automática. Cambiar de arma cancela la recarga. | `Instance`, `PullTrigger`, `TryReload`, `SwitchTo`, `Unlock(type, equip)`, `AddAmmo(type, n)`, `GetState/SetState` (struct `State` para checkpoints y guardado) |
 | `HitResolver` | Reglas de daño en un solo lugar: zombies → crítico ×2 a la cabeza (divide entre el `multiplier` 1.5 del prefab para que el resultado sea exacto), otros `IDamageable` (jefe, barriles) reciben el daño base. Sangre o humo. Activa los objetivos del tutorial. | `Apply(col, point, normal, damage, fx, canHeadshot)`, `TriggerMenuTarget` |
@@ -133,7 +136,7 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 | `WeaponViewmodel` | Animación por código del arma en mano: bajar/subir, retroceso visual, culatazo. | `SetLowered`, `PlayShot`, `PlayMelee` |
 | `MuzzleFlash`, `ImpactEffects` | Flash de boca; pool de 10 partículas de sangre y 10 de humo reutilizadas en orden. | `Flash()`, `PlayBlood/PlaySmoke` |
 | `Zombie_Hitbox` | Collider de una parte del cuerpo; multiplica y reenvía el daño al `Zombie_Controller`. | `multiplier`, `IsHead` |
-| `IDamageable` | Interfaz `TakeDamage(amount, hitPoint, hitNormal)`: zombies, jefe, barriles, barricada, jugador. | |
+| `IDamageable` | Interfaz `TakeDamage(amount, hitPoint, hitNormal)`: `Zombie_Hitbox`, `BossHitbox`, `BossController`, `ExplosiveBarrel`, `Object_Hitbox`, `PlayerHealth`. `Zombie_Controller` recibe el daño por su hitbox. | |
 | `FPS_Weapon`, `Revolver_Controller` | Heredados de la versión original. Ya no tienen lógica de disparo; `Revolver_Controller.PullTrigger()` delega a `WeaponManager` (lo usa la prueba automática). | |
 
 ### 4.3 Enemigos e IA (`Zombie_Controller`, `Zombies_Manager`, `Object_Hitbox`)
@@ -144,18 +147,20 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 |---|---|---|---|---|---|
 | Caminante | 60 | 2 m/s | 10 | 1.5 m | 30 % de soltar munición de pistola |
 | Corredor | 35 | 6 m/s | 15 | 1.5 m | zigzag lateral cada 0.5 s; escala 0.95, ojos verdes |
-| Tanque | 400 | 1.8 m/s | 35 | 2 m | no pierde al jugador; embiste a 6–10 m en línea recta (×4 velocidad, cada 6 s); escala 1.3, tinte rojo; prioridad de evasión 10; suelta botiquín |
+| Tanque | 400 | 1.8 m/s | 35 | 2 m | nunca pierde al jugador; embiste a 6–10 m en línea recta (×4 velocidad, cada 6 s); escala 1.3, tinte rojo; prioridad de evasión 10; suelta botiquín |
 
-- Detección: radio 15 m **y** camino completo por el NavMesh (`CalculatePath`, máximo 2 veces por segundo). Recibir daño lo "provoca".
-- Pierde al jugador a más de 25 m o sin camino durante 5 s → `Search` (última posición conocida, espera 3 s) → `Idle`.
-- `Attack`: el daño llega 0.4 s después del trigger de animación y solo si el jugador sigue a alcance (corrutina `HitPlayerAfterDelay`).
+- Detección (`WantsPlayer`): los zombies de oleada tienen al jugador como `target`, así que `ForcedOnPlayer` los manda por él a cualquier distancia. La regla de radio 15 m **y** camino completo por el NavMesh (`CalculatePath`, máximo 2 veces por segundo) aplica en un zombie sin `target` y en `UpdateSearch`.
+- Recibir daño lo "provoca" (`provoked`): ya no lo pierde. El Tanque nunca lo pierde. `Provoke` no interrumpe Chase, Attack ni Charge.
+- Pierde al jugador a más de 25 m o sin camino durante 5 s → `Search` (última posición conocida, espera 3 s, con límite de 10 s para llegar) → `Idle`. Si su `target` es el jugador, en el siguiente tick reanuda la persecución.
+- `Attack`: el daño llega `hitDelay` (0.8 s) después del trigger de animación y solo si el jugador sigue a alcance + 0.5 m (corrutina `HitPlayerAfterDelay`).
+- Animator: `Speed` decide quieto o caminar y `MoveSpeed` acelera el clip para que el corredor no patine (`ZombieAnimatorSetup`, `SetLocomotion`).
 - `Siege` (Nivel 1): mientras `Object_Hitbox.BarricadeStanding`, va a su `Marker_Target_*` y golpea la barricada; cuando cae, todos van por el jugador.
 - Vida y daño se multiplican por `Difficulty`. Aspecto por tipo con `MaterialPropertyBlock` (sin crear materiales).
 - API: `Configure(ZombieType)`, `TakeDamage(..., headshot)`, `Knockback(dir, force)`, `ResetZombie()`, `End_Die()`, `static Kills`.
 
 **`Zombies_Manager`** — oleadas y **object pooling**: `Stack<Zombie_Controller>` de inactivos, se instancian bajo demanda hasta `maxActive = 20` y se reciclan 3 s después de morir (`RecycleZombie`). Elige al azar entre los 3 spawners más cercanos al jugador que estén a ≥ 6 m (en el Nivel 1, entre todos). Estados de oleada `NotStarted / Running / Cleared`: una oleada agotada no se repite. Oleadas `endless` reponen zombies hasta `StopEndlessWave`. API: `StartWave(i)`, `IsWaveCleared/Running`, `AliveCount`, `AliveInWave`, `SpawnAt(type, pos)` (lo usa el jefe), `GetClearedWaves`, `ResetForCheckpoint`, `End_Fail`, `PlayExtractionEffects`.
 
-**`Object_Hitbox`** (barricada del Nivel 1) — vida 300 (valor guardado en `Nivel_Game.unity`; el default del script es 100), 5 de daño por cada golpe del collider con tag `Zombie_Hit`, máximo un golpe por zombie cada 2.5 s. Al caer ya no es derrota: se oculta (renderers, colliders, `NavMeshObstacle`), lanza `ObjectiveEvent("barricada_caida")` y radio. `Restore(health)` la levanta al reintentar desde checkpoint. Las balas del jugador la ignoran.
+**`Object_Hitbox`** (barricada del Nivel 1) — vida 300 (valor guardado en `Nivel_Game.unity`; el default del script es 100), 5 de daño por cada golpe del collider con tag `Zombie_Hit`, máximo un golpe por zombie cada 2.5 s. Al caer ya no es derrota: se oculta (renderers, colliders, `NavMeshObstacle`), lanza `ObjectiveEvent("barricada_caida")` y radio. `Restore(health)` la levanta al reintentar desde checkpoint. `OpenPassage()` apaga sus colliders, obstáculo y barra al terminar la resistencia, para poder ir por las llaves. Las balas del jugador la ignoran.
 
 ### 4.4 Flujo, objetivos, checkpoints y guardado (`Scripts/Flow/*`, `Interaction/*`, `Pickups/*`)
 
@@ -163,10 +168,10 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 |---|---|---|
 | `LevelDirector` | Corrutina que ejecuta la lista de `ObjectiveStep` en orden (`SobrevivirOleadas`, `Resistir`, `Recolectar`, `LlegarA`, `DerrotarJefe`), actualiza el objetivo del HUD y manda la radio. Cuenta todos los `ObjectiveEvent` desde el inicio (recoger algo antes de tiempo no traba el nivel). | `Instance`, `CurrentStep`, `TimeRemaining`, `ReachCheckpoint(id)`, `RetryFromCheckpoint()`, `CountOf(id)`, `event LevelCompleted`, `IsFinalLevel` |
 | `ObjectiveStep`, `WaveDefinition`/`WaveGroup` | Datos serializables de pasos y oleadas (tipo, mín–máx, intervalo, `endless`); la lista de aparición se mezcla con Fisher-Yates. | `Format(progress, total)`, `BuildSpawnList()` |
-| `CheckpointSystem` | Estático, **en memoria**: `Snapshot` con escena, posición, giro, vida, armadura, armas (`WeaponManager.State`), oleadas agotadas, paso del objetivo y vida de la barricada. Al reintentar no se recarga la escena: el mundo (puertas, generadores, llaves) se conserva; se apaga el `CharacterController` para teletransportar; la vida vuelve a 100. | `Capture(id, step)`, `RestorePlayer()`, `Last`, `HasCheckpoint`, `Clear()` |
-| `Checkpoint`, `ExitZone`, `PlayerZone` | Triggers (con respaldo por `bounds.Contains`) en `Marker_Checkpoint_*` y `Marker_Exit` (luz verde cuando es el objetivo). | |
+| `CheckpointSystem` | Estático, **en memoria**: `Snapshot` con escena, posición, giro, vida, armadura, armas (`WeaponManager.State`), oleadas agotadas, paso del objetivo y vida de la barricada. Al reintentar no se recarga la escena: el mundo (puertas, generadores, llaves) se conserva; se apaga el `CharacterController` para teletransportar; la vida vuelve a 100, la armadura es la del checkpoint, las armas recogidas después se conservan y, por arma, queda la mayor munición entre la guardada y la actual. | `Capture(id, step)`, `RestorePlayer()`, `Last`, `HasCheckpoint`, `Clear()` |
+| `Checkpoint`, `ExitZone`, `PlayerZone` | Triggers (con respaldo por `bounds.Contains`) en `Marker_Checkpoint_*` y `Marker_Exit` (luz verde cuando es el objetivo). En el Nivel 2, la zona de salida cubre todo el ancho y alto del puente (`FlowSetup`). | |
 | `SaveSystem` | Una ranura JSON en `Application.persistentDataPath/nightshift_save.json` (`JsonUtility`): nivel más alto, dificultad, armas al terminar el nivel y totales. Se guarda al entrar a un nivel y al completarlo; `try/catch` si el archivo falla. | `Data`, `HasProgress`, `ContinueScene`, `NextLevel`, `MarkLevelReached`, `CompleteLevel`, `NewGame(mode)` |
-| `Difficulty` | Modo en PlayerPrefs (`ns_difficulty`). Fácil ×0.75 vida/daño enemigo, ×1.5 munición · Normal ×1 · Difícil ×1.25 vida, ×1.5 daño, ×0.75 munición. Lo aplican `Zombie_Controller` (vida y daño), `BossController` (vida) y `Pickup` (munición). | `Current`, `EnemyHealthMultiplier`, `EnemyDamageMultiplier`, `AmmoMultiplier` |
+| `Difficulty` | Modo en PlayerPrefs (`ns_difficulty`). Fácil ×0.75 vida/daño enemigo, ×1.5 munición · Normal ×1 · Difícil ×1.25 vida, ×1.5 daño, ×0.75 munición. Lo aplican `Zombie_Controller` (vida y daño), `BossController` (vida y daño), `AcidPool` (daño) y `Pickup` (munición). Los barriles usan daño fijo. | `Current`, `EnemyHealthMultiplier`, `EnemyDamageMultiplier`, `AmmoMultiplier` |
 | `GameStats` | Solo escucha eventos: tiempo, bajas, disparos, aciertos, headshots, muertes; precisión limitada a 1. | `Instance`, `Accuracy`, `FormatTime` |
 | `EndGameController` | Decide derrota / victoria de nivel / victoria final; congela con `Time.timeScale = 0`, libera cursor y desactiva `Pause_Menu`. | `RetryFromCheckpoint`, `RestartLevel`, `ContinueToNextLevel`, `GoToMenu` |
 | `Interactable` (abstracta) | Base de lo que se usa con E: `Prompt` y `Interact(PlayerInteractor)`. | |
@@ -182,19 +187,19 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 
 | Script | Qué hace |
 |---|---|
-| `GameHUD` | HUD construido por código (`UIFactory`) dentro del canvas `Flow_HUD`. Vida (parpadea < 25), armadura (solo si > 0), arma y munición (rojo con cargador vacío, RECARGANDO), objetivo, oleada/restantes/bajas, temporizador de la resistencia o barra del jefe con fase, avisos (título del nivel, oleada, checkpoint), mensaje de interacción. Todo por eventos excepto temporizador, bajas y restantes (consultados en `Update`). |
-| `HudHitmarker`, `HudDamageIndicator`, `HudRadio`, `CrosshairSpread` | Hitmarker (×1.6 en headshot), viñeta roja hacia el atacante (0.5 s, producto punto por borde), radio con texto letra por letra y estática en cola, retícula que se abre al moverse/correr/disparar. |
+| `GameHUD` | HUD construido por código (`UIFactory`) dentro del canvas `Flow_HUD`. Vida (parpadea < 25), armadura (solo si > 0), arma y munición (rojo con cargador vacío, RECARGANDO), objetivo, oleada/restantes/bajas, temporizador de la resistencia o barra del jefe con fase, avisos (título del nivel, oleada, checkpoint), mensaje de interacción. Todo por eventos excepto temporizador, bajas y restantes (consultados en `Update`). Se oculta con `GameEnded`, vuelve con `PlayerRespawned`, e ignora `AmmoChanged` de un arma que no es la equipada. |
+| `HudHitmarker`, `HudDamageIndicator`, `HudRadio`, `CrosshairSpread` | Hitmarker (×1.6 en headshot), viñeta roja hacia el atacante (0.5 s, producto punto por borde), radio con texto letra por letra y estática en cola, retícula que se abre al moverse/correr/disparar y se oculta en las pantallas de fin (al reintentar, su `Update` la vuelve a mostrar cuando el jugador ya está vivo). |
 | `EndScreen`, `NewGameDialog`, `UIFactory` | Pantallas de fin (tiempo sin escala), diálogo de nueva partida con dificultad, y la "fábrica" de piezas de UI con los colores del GDD (#C0392B, #2ECC71). |
 | `Menu_Title` | Menú principal: `NewGame`, `Continue`, `Play`, `ShowOptions/ShowCredits/ShowMain`, `Quit`. Esc regresa. |
 | `Pause_Menu` | Esc: `Time.timeScale = 0`, `AudioListener.pause = true`, `InputEnabled = false`, cursor libre. `Resume`, `Restart`, `ShowOptions`, `GoToTitle`, `Quit`. En `OnDestroy` restaura `timeScale`. |
 | `HUD_Hint`, `Menu_Ready`, `Menu_Start`, `Title_Background`, `FlickeringLight`, `Menu_Rotate` | Texto de ayuda, tutorial, fondo animado del menú, luces parpadeantes. |
-| `MusicManager` | Singleton con `DontDestroyOnLoad`. Contextos Menú / Exploración / Combate (≥ 3 perseguidores; regresa con ≤ 1 durante 4 s) / Jefe (3 capas arrancadas con `PlayScheduled`, una más por fase) / Victoria / Derrota. Crossfade con dos `AudioSource`. Volumen × `GameSettings.MusicVolume`. |
+| `MusicManager` | Singleton con `DontDestroyOnLoad`. Contextos Menú / Exploración / Combate (≥ 3 perseguidores; regresa con ≤ 1 durante 4 s) / Jefe (3 capas arrancadas con `PlayScheduled`, una más por fase) / Victoria / Derrota. Crossfade con dos `AudioSource`. Volumen × `GameSettings.MusicVolume`. En pausa baja al 40 %. `PlayerRespawned` la regresa a Exploración. |
 | `GameSfx` | Efectos por eventos con pools de `AudioSource` 2D y 3D; volumen × `GameSettings.SfxVolume`. Detecta pausa por `AudioListener.pause`. `static PlayExplosion(pos)`. |
-| `PlayerFootsteps`, `AmbientSoundscape`, `UIButtonSound` | Pasos por distancia recorrida y superficie (concreto/metal), sonidos 3D aleatorios alrededor del jugador, hover/confirmar/cancelar en botones. |
+| `PlayerFootsteps`, `AmbientSoundscape`, `UIButtonSound` | Pasos por distancia recorrida y superficie (concreto/metal), sonidos 3D aleatorios alrededor del jugador, hover/confirmar/cancelar en botones (también en los creados por `UIFactory`). Volumen × `GameSettings.SfxVolume`. |
 
 ### 4.6 Jefe y peligros (`Scripts/Boss/*`, `Scripts/Hazards/*`)
 
-**`BossController`** (Paciente Cero, modelo `Zombie_0` a escala ×2.5) — FSM propia `enum BossState { Dormido, Rugido, Persigue, CargaEmbestida, Embestida, Aturdido, PreparaGolpe, Recupera, Invoca, Muerto }` con `switch` en `Update`. Vida 1500 × dificultad (se fija en `Activate`).
+**`BossController`** (Paciente Cero, modelo `Zombie_0` a escala ×2.5) — FSM propia `enum BossState { Dormido, Rugido, Persigue, CargaEmbestida, Embestida, Aturdido, PreparaGolpe, Recupera, Invoca, Muerto }` con `switch` en `Update`. Vida 4000 × dificultad (se fija en `Activate`); el rifle hace 315 de daño/s y con 1500 las fases apenas se veían.
 
 | Fase | Vida | Mecánicas |
 |---|---|---|
@@ -202,12 +207,14 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 | 2 | 60–25 % | + invoca 6 corredores cada 20 s con `Zombies_Manager.SpawnAt`; embestida a 17 m/s |
 | 3 | 25–0 % | + regenera 5 HP/s sin pasar del 25 %; cada 7 s marca la posición del jugador, 1 s de telegrafía y crea un `AcidPool` |
 
-- Las fases solo avanzan. Si choca con un `BossPillar` durante la embestida → `Aturdido` 3 s.
-- Daño: `IDamageable.TakeDamage` o `BossHitbox` (cabeza ×2). `ApplyDamage(amount, headshot)` es el punto único de entrada.
-- Muerte: mueren los corredores invocados, `BossDeathCinematic.Play` (cámara temporal 5 s, `InputEnabled = false`), luego `ObjectiveEvent("jefe_derrotado")`.
-- `BossArenaTrigger`: lo despierta cuando el jugador entra a 12 m (por distancia, sin física). `BossTube`: brillo/latido de los tubos HX-9 como telegrafía.
+- Las fases solo avanzan, una por impacto. Si choca con un `BossPillar` durante la embestida → `Aturdido` 3 s. Los pilares son visibles (`Pilar_Visual`, creado por `BossSetup`).
+- Daño recibido: `IDamageable.TakeDamage` o `BossHitbox` (cabeza ×2). `ApplyDamage(amount, headshot)` es el punto único de entrada: ignora el daño en `Rugido`, y si está `Dormido` solo lo despierta.
+- Daño causado: `DamagePlayer` lo multiplica por `Difficulty.EnemyDamageMultiplier`.
+- Muerte: mueren los corredores invocados, se borran los charcos, se apaga el daño al jugador, `BossDeathCinematic.Play` (cámara temporal 5 s, `InputEnabled = false`, sin cámara del arma ni Canvas), luego `ObjectiveEvent("jefe_derrotado")`.
+- Reintento (`OnRetry`): limpia corredores y charcos, oculta la barra, regresa dormido a su lugar con la vida del inicio de su fase y rearma el trigger.
+- `BossArenaTrigger`: lo despierta cuando el paso actual es `DerrotarJefe` y el jugador entra a 12 m (por distancia, sin física); `Rearm()` lo prepara otra vez. `BossTube`: brillo/latido de los tubos HX-9 como telegrafía.
 
-**`ExplosiveBarrel`** — explota con cualquier daño: 100 en el centro a 50 % en el borde de 4 m (`Mathf.Lerp`), al jugador, zombies (con empuje) y jefe; reacción en cadena con 0.15 s de retraso; `AddExplosionForce` a rigidbodies; reaparece a los 40 s. **`AcidPool`** — 8 de daño/s en ticks de 0.5 s, se encoge y desaparece a los 10 s.
+**`ExplosiveBarrel`** — explota con cualquier daño: 100 en el centro a 50 % en el borde de 4 m (`Mathf.Lerp`), al jugador, zombies (con empuje) y jefe; reacción en cadena con 0.15 s de retraso; `AddExplosionForce` a rigidbodies; reaparece a los 40 s. **`AcidPool`** — 8 de daño/s × dificultad en ticks de 0.5 s, se encoge y desaparece a los 10 s.
 
 ### 4.7 Utilidades de prueba (`Scripts/Dev/*`)
 
@@ -216,9 +223,11 @@ Solo se activan con un argumento de línea de comandos; en un juego normal no ha
 | Argumento | Script | Recorrido | Salida |
 |---|---|---|---|
 | `-nightshiftSmoke <carpeta>` | `NightShift_SmokeTest` | Título → tutorial (6 disparos a Ready + Start) → Nivel 1 (dispara a zombies) → pausa | capturas + `smoke_report.txt` |
-| `-nightshiftFull <carpeta>` | `NightShift_FullRunTest` | Título → tutorial → Nivel 1 (incluye morir y reintentar desde checkpoint) → Nivel 2 → Nivel 3 con jefe → victoria final → menú | capturas + `full_report.txt` |
+| `-nightshiftFull <carpeta>` | `NightShift_FullRunTest` | Título → tutorial (sin los disparos) → Nivel 1 (incluye morir y reintentar desde checkpoint) → Nivel 2 → Nivel 3 con jefe y reintento contra él → victoria final → menú | capturas + `full_report.txt` |
 
 Ambas cuentan los `Error`/`Exception` del log y cierran con código 0 si no hubo ninguno. Empiezan con `Menu_Title.Play()`, que llama `SaveSystem.NewGame`: **borran el guardado** de esa máquina.
+
+La prueba completa camina con `CharacterController.Move` siguiendo el NavMesh (`WalkTo`), con colisiones reales: si no llega, lo registra como falla y solo entonces se teletransporta. Dispara y recarga cada arma recogida (`ExerciseWeapon`) y falla si la reja del Nivel 2 se puede rodear (`CheckGateBlocks`). Sus límites: no apunta, mata zombies y baja la vida del jefe llamando a sus métodos, mantiene vivo al jugador, acelera las oleadas ×4 y llama a los métodos de los menús sin pulsar botones.
 
 ```bash
 Builds/NightShift.app/Contents/MacOS/NightShift -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -nightshiftFull /tmp/ns_full
@@ -233,13 +242,14 @@ Todas son idempotentes (se pueden volver a correr). Las de `Setup/` no tienen me
 | `NightShiftLevelBuilder` | *Levels → Build Nivel 2 (Distrito Central)* / *Build Nivel 3 (Laboratorio Helix)* | **Borra y vuelve a crear** la escena copiando `Demo_City_Standard`, quita lo que está fuera de la zona jugable, la pone de noche (cielo, luna, niebla, luces de objetivos), agrega colliders y muros invisibles, hornea el NavMesh, coloca el `Player` (prefab `Player_FPS`) y los `Marker_*` ajustados a puntos alcanzables, y la agrega a Build Settings. |
 | | *Levels → Add Markers Nivel 1* | Agrega los `Marker_*` a `Nivel_Game` (spawns y targets a partir del `Zombies_Manager` existente, llaves, escopeta, salida, checkpoints, objetos). |
 | `NightShiftFPSConverter` | *Convert Scenes To First Person* | Convierte `Nivel_Start` y `Nivel_Game` de VR a primera persona (si ya están convertidas solo limpia y pule) y aplica `Polish` a todas: HUD de pausa, `CombatSetup`, `PlayerSetup`, `FlowSetup`, `AudioSetup`, `BossSetup`. Crea `Nivel_Title` solo si no existe. |
-| `Setup/CombatSetup` | (conversor) | Cámara 1.7 m, `CameraRecoil`, valores del controlador; pistola = revólver; escopeta y rifle Synty en la cámara (no en el tutorial); `WeaponManager`, `MeleeAttack`, `ImpactEffects`. |
-| `Setup/PlayerSetup` | (conversor) | `PlayerHealth`, `PlayerDeathCamera`, `PlayerInventory`, `PlayerInteractor`; crea objetos en cada marcador; `PickupFactory`; conecta la barricada. |
+| `Setup/CombatSetup` | (conversor) | Cámara 1.7 m, `CameraRecoil`, valores del controlador; pistola = revólver; escopeta y rifle Synty en la cámara (no en el tutorial); `Camara_Arma` y capa `Gun`; `farClipPlane` de 250 m; `WeaponManager`, `MeleeAttack`, `ImpactEffects`. |
+| `Setup/PlayerSetup` | (conversor) | `PlayerHealth`, `PlayerDeathCamera`, `PlayerInventory`, `PlayerInteractor`; crea objetos en cada marcador; en el Nivel 2, reja de 15 m y cerca perimetral (`MakePerimeterFence`); `PickupFactory`; conecta la barricada. |
 | `Setup/FlowSetup` | (conversor) | `Zombies_Manager` con las oleadas del nivel, `LevelDirector` con sus pasos y radio, `GameStats`, `EndGameController`, checkpoints, salida y canvas `Flow_HUD` con `GameHUD` + `EndScreen`. |
 | `Setup/AudioSetup` | *Apply Audio To Title* (y conversor) | Importadores de audio, `MusicManager`, `GameSfx`, `AmbientSoundscape`, `PlayerFootsteps`, `UIButtonSound` en todos los botones. |
-| `Setup/BossSetup` | (conversor, solo `Nivel_3`) | Arena del jefe bajo `Boss_Arena`: jefe dormido + `BossArenaTrigger`, hitboxes del jefe, tubos, charco de ácido plantilla, barriles y pilares. |
+| `Setup/BossSetup` | (conversor, solo `Nivel_3`) | Arena del jefe bajo `Boss_Arena`: jefe dormido + `BossArenaTrigger`, hitboxes del jefe, tubos, charco de ácido plantilla, barriles y pilares visibles. |
+| `Setup/ZombieAnimatorSetup` | (conversor) | Ajusta `AC_Zombie_1.controller`: transiciones de 0.2 s, regreso a quieto, etiqueta `Attack` y parámetro `MoveSpeed`. |
 | `NightShiftUIBuilder` | *Capture Menu Background* / *Build Title Scene* | Foto del escenario para el fondo del menú; construye `Nivel_Title` (menú, opciones, créditos); `CreateGameplayHUD()` arma la mira y la pausa. |
-| `NightShiftVerify` | *Verify Project* / *Check Reachability* / *Build Player (PC)* | Pone el target en PC, busca scripts faltantes y captura cada escena; calcula caminos de NavMesh desde el jugador a cada marcador importante; compila a `Builds/`. |
+| `NightShiftVerify` | *Verify Project* / *Build Player (PC)*; `CheckReachability`, `ReachMap` y `ViewmodelShots` por `-executeMethod` | Pone el target en PC, busca scripts faltantes y captura cada escena; calcula caminos de NavMesh desde el jugador a cada marcador importante; compila a `Builds/`. **Cuidado:** el atributo del menú *Check Reachability* quedó sobre `RebakeNivel2`, así que ese menú vuelve a hornear y guarda el Nivel 2 en lugar de revisar el alcance. Para revisar el alcance usa `-executeMethod NightShiftVerify.CheckReachability`. |
 | `NightShiftLevelPreview` | (solo batch) | Vista aérea de una escena para diseñar niveles. |
 
 ### Orden para regenerar todo
@@ -250,7 +260,7 @@ Todas son idempotentes (se pueden volver a correr). Las de `Setup/` no tienen me
 4. *NightShift → Convert Scenes To First Person*
 5. *NightShift → Build Title Scene* (opcional antes: *Capture Menu Background*)
 6. *NightShift → Apply Audio To Title*
-7. *NightShift → Verify Project*, *Check Reachability* y *Build Player (PC)*
+7. *NightShift → Verify Project*, `-executeMethod NightShiftVerify.CheckReachability` y *Build Player (PC)*
 
 Los pasos 1–2 recrean `Nivel_2`/`Nivel_3` desde cero: cualquier cambio hecho a mano en esas escenas (por ejemplo, la iluminación horneada) se pierde y hay que volver a hacerlo.
 
@@ -275,7 +285,8 @@ Objetos vacíos bajo una raíz de marcadores en cada nivel. Los coloca `NightShi
 ## 7. Configuración del proyecto
 
 - **Tags**: `Zombie_Hit` (mano del zombie), `Ready` y `Start` (tutorial), `Player`.
-- **NavMesh**: horneado por nivel con `NavMeshSurface` (lo hace el LevelBuilder en 2 y 3). Si se cambia la geometría, volver a hornear.
+- **Capas**: `Gun` (arma en mano; solo la dibuja `Camara_Arma`).
+- **NavMesh**: horneado por nivel con `NavMeshSurface` (lo hace el LevelBuilder en 2 y 3). Si se cambia la geometría, volver a hornear. El radio del agente es 0.4 m (`NavMeshAreas.asset`; el jugador mide 0.35 m). Con ese radio solo se volvió a hornear el Nivel 2 (`RebakeNivel2`); los NavMesh de los niveles 1 y 3 no se han regenerado.
 - **Calidad**: 6 niveles (Very Low…Ultra); Opciones usa Baja = 0, Media = 3, Alta = 5.
 
 ## 8. Notas para el equipo
@@ -283,8 +294,8 @@ Objetos vacíos bajo una raíz de marcadores en cada nivel. Los coloca `NightShi
 - No editar a mano lo que generan las herramientas (`Flow_Sistemas`, `Flow_HUD`, `Boss_Arena`, hijos de los marcadores): se reemplaza al regenerar. Cambiar valores en el `Setup` o en el `LevelPreset` correspondiente.
 - La vida de la barricada (300) vive en la escena `Nivel_Game`, no en el código.
 - `GameEvents` solo se limpia al entrar a Play; cada suscriptor debe desuscribirse en `OnDisable`/`OnDestroy`.
-- El multiplicador de daño de dificultad se aplica a los zombies; los ataques del jefe, el ácido y los barriles usan su daño fijo.
-- **Limitación conocida**: al morir contra el jefe y reintentar desde checkpoint, `BossController.OnPlayerDied` lo deja en `Dormido` y `BossArenaTrigger` no vuelve a dispararse (`fired` sigue en `true`). Despierta al recibir daño y conserva su vida y fase.
+- El multiplicador de daño de dificultad se aplica a los zombies, al jefe y al ácido; los barriles usan su daño fijo.
 - Al reintentar, la vida del jugador vuelve a 100 (`CheckpointSystem.RestorePlayer`), no al valor guardado en el `Snapshot`.
+- **Sin comprobar todavía**: el `.exe` de Windows compiló pero no se ha ejecutado en Windows; no hay medición de FPS con Profiler; no hay prueba externa con jugadores; las duraciones de nivel del GDD no se han cronometrado en partida humana; el Animator y el combate manual no se revisaron de punta a punta a mano.
 - `FPS_Weapon`, `Revolver_Controller.shotCooldown/laser`, `Zombies_Manager.txt_Time/txt_Message_1` son restos de la versión original que siguen referenciados por el conversor o la prueba corta.
 - Scripts en UTF-8 (sin BOM, salvo `Zombie_Controller`).

@@ -43,12 +43,10 @@ public static class NightShiftVerify
         if (Application.isBatchMode && s.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
-    // ¿Se puede llegar caminando a cada objetivo? Calcula caminos por el NavMesh desde donde aparece el jugador
-    // hasta cada marcador importante de cada nivel. Batch: -executeMethod NightShiftVerify.CheckReachability
-    [MenuItem("NightShift/Check Reachability")]
     // Vuelve a hornear el NavMesh del Nivel 2 con el radio actual del agente (0.4 m: el jugador mide 0.35 m;
     // con 0.2 m salían pasillos por donde el jugador no cabe). La reja se apaga para que no quede
     // horneada como pared: en juego la bloquea su NavMeshObstacle, que se quita al abrirla.
+    [MenuItem("NightShift/Rebake Nivel 2")]
     public static void RebakeNivel2()
     {
         var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Nivel_2.unity");
@@ -62,6 +60,9 @@ public static class NightShiftVerify
         Debug.Log("[Rebake] Nivel_2 listo, radio " + surface.GetBuildSettings().agentRadius);
     }
 
+    // ¿Se puede llegar caminando a cada objetivo? Calcula caminos por el NavMesh desde donde aparece el jugador
+    // hasta cada marcador importante de cada nivel. Batch: -executeMethod NightShiftVerify.CheckReachability
+    [MenuItem("NightShift/Check Reachability")]
     public static void CheckReachability()
     {
         string[] levels = { "Assets/Scenes/Nivel_Game.unity", "Assets/Scenes/Nivel_2.unity", "Assets/Scenes/Nivel_3.unity" };

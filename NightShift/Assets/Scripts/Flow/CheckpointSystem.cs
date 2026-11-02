@@ -56,7 +56,7 @@ public static class CheckpointSystem
         };
     }
 
-    // Regresa al jugador al checkpoint. GDD §6: la vida vuelve a 100 y la munición al valor guardado.
+    // Regresa al jugador al checkpoint. GDD §6: la vida vuelve a 100; de la munición queda la mayor entre la guardada y la actual.
     public static bool RestorePlayer()
     {
         if (!HasCheckpoint) return false;

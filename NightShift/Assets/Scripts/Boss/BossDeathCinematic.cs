@@ -20,6 +20,10 @@ public static class BossDeathCinematic
             cam.depth = main.depth + 10f;
             main.enabled = false;        // el AudioListener sigue en el objeto de la cámara principal
         }
+        // Sin pausa durante la cinemática: su menú está en un Canvas oculto y el juego parecería congelado.
+        var pause = Object.FindFirstObjectByType<Pause_Menu>();
+        if (pause) pause.enabled = false;
+
         // Sin arma en mano ni HUD encima de la cinemática.
         var hiddenCams = new System.Collections.Generic.List<Camera>();
         if (main)
@@ -62,6 +66,7 @@ public static class BossDeathCinematic
 
         Object.Destroy(go);
         if (main) main.enabled = true;
+        if (pause) pause.enabled = true;
         foreach (var c in hiddenCams) if (c) c.enabled = true;
         foreach (var c in hiddenCanvases) if (c) c.enabled = true;
         FPS_PlayerController.InputEnabled = true;

@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 // Prueba automática del juego completo. Solo se activa con:  -nightshiftFull <carpeta>
 // Título → tutorial → Nivel 1 (incluye morir y reintentar desde checkpoint) → Nivel 2 → Nivel 3 (jefe)
 // → pantalla de victoria final → menú. Usa las mismas APIs que el juego (Interact, TakeDamage,
-// ContinueToNextLevel...) y "teletransporta" al jugador para no depender de apuntar a mano.
+// ContinueToNextLevel...). El jugador camina con colisiones reales; solo se teletransporta si se atora (y eso cuenta como falla).
 // Guarda capturas y full_report.txt; cierra con código 0 si no hubo errores ni excepciones.
 public class NightShift_FullRunTest : MonoBehaviour
 {

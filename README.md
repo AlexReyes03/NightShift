@@ -11,7 +11,7 @@ Marco Reyes, guardia del turno de noche, sobrevive a un brote zombie en Valle Gr
 | **Nivel 2 · Distrito Central** (`Nivel_2`) | Rifle de asalto al inicio. Activar 3 generadores (cada uno atrae una oleada), conseguir la tarjeta roja, abrir la reja y cruzar el puente. |
 | **Nivel 3 · Laboratorio Helix** (`Nivel_3`) | 2 oleadas con tanques y el jefe final **Paciente Cero** (3 fases, barriles explosivos, pilares y charcos de ácido). |
 
-Incluye menú principal (Continuar / Nueva partida con dificultad / Opciones / Créditos / Salir), pausa, checkpoints, guardado en JSON, HUD dinámico, música por contexto y pantallas de derrota y victoria. El documento de diseño es el GDD v1.1; la documentación técnica está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** y la guía para la defensa individual en **[docs/DEFENSA.md](docs/DEFENSA.md)**.
+Incluye menú principal (Continuar / Nueva partida con dificultad / Opciones / Créditos / Salir), pausa, checkpoints, guardado en JSON, HUD dinámico, música por contexto y pantallas de derrota y victoria. El documento de diseño es el GDD v1.2; la documentación técnica está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** y la guía para la defensa individual en **[docs/DEFENSA.md](docs/DEFENSA.md)**.
 
 ## Equipo — NightShift Studio
 

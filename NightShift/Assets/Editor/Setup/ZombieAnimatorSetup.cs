@@ -47,7 +47,7 @@ public static class ZombieAnimatorSetup
             t.duration = 0.2f;
         }
 
-        // Ataque → quieto cuando termina el golpe (el clip dura 4.6 s; la mano conecta a 0.9 s).
+        // Ataque → quieto cuando termina el golpe (el clip dura 4.6 s; el daño se aplica a 0.8 s, cuando la mano conecta).
         foreach (var t in attack.transitions.Where(t => t.destinationState == idle)) t.duration = 0.2f;
         if (!attack.transitions.Any(t => t.destinationState == idle && t.conditions.Any(c => c.parameter == "Speed")))
         {
