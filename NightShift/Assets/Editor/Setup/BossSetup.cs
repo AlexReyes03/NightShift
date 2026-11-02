@@ -303,12 +303,54 @@ public static class BossSetup
 
     // ------------------------------------------------------------------ Pilares
 
+    static Material PillarMaterial(bool stripe)
+    {
+        string path = stripe ? "Assets/Materials/M_Pilar_Franja.mat" : "Assets/Materials/M_Pilar.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat) return mat;
+        if (!AssetDatabase.IsValidFolder("Assets/Materials")) AssetDatabase.CreateFolder("Assets", "Materials");
+        mat = new Material(Shader.Find("Standard"));
+        mat.color = stripe ? new Color(0.25f, 0.85f, 0.45f) : new Color(0.38f, 0.39f, 0.41f);
+        mat.SetFloat("_Glossiness", 0.15f);
+        if (stripe)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", new Color(0.1f, 0.5f, 0.25f));
+        }
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
     static void SetupPillars(Scene scene)
     {
         foreach (var marker in FindAllWithPrefix(scene, "Marker_Pillar_"))
         {
             var go = marker.gameObject;
             if (!go.GetComponent<BossPillar>()) go.AddComponent<BossPillar>();
+
+            // Pilar visible: el jugador debe poder verlo para usarlo contra la embestida (GDD §13).
+            var visual = go.transform.Find("Pilar_Visual");
+            if (!visual)
+            {
+                var cyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.DestroyImmediate(cyl.GetComponent<Collider>());
+                cyl.name = "Pilar_Visual";
+                cyl.transform.SetParent(go.transform, false);
+                visual = cyl.transform;
+
+                var stripe = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.DestroyImmediate(stripe.GetComponent<Collider>());
+                stripe.name = "Franja";
+                stripe.transform.SetParent(visual, false);
+                stripe.transform.localPosition = new Vector3(0f, 0.25f, 0f);
+                stripe.transform.localScale = new Vector3(1.03f, 0.04f, 1.03f);
+            }
+            // Los marcadores quedan a la altura del piso, o medio pilar arriba si traían altura.
+            float baseY = -go.transform.position.y;
+            visual.localPosition = new Vector3(0f, baseY + PillarHeight * 0.5f, 0f);
+            visual.localScale = new Vector3(PillarRadius * 2f, PillarHeight * 0.5f, PillarRadius * 2f);
+            visual.GetComponent<Renderer>().sharedMaterial = PillarMaterial(false);
+            visual.Find("Franja").GetComponent<Renderer>().sharedMaterial = PillarMaterial(true);
 
             // Si el marcador es un objeto vacío, se le da un cuerpo para que el jefe choque con él.
             if (!go.GetComponentInChildren<Collider>())

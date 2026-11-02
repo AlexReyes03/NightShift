@@ -246,7 +246,8 @@ public class GameSfx : MonoBehaviour
         if (cam == null || wallHitClips == null || wallHitClips.Length == 0) return;
         if (Physics.Raycast(cam.transform.position, cam.transform.forward, out RaycastHit hit, wallHitRange, ~0, QueryTriggerInteraction.Ignore))
         {
-            if (hit.collider.GetComponentInParent<Zombie_Controller>() != null) return;  // ese lo cubre ShotHit
+            if (hit.collider.GetComponentInParent<Zombie_Controller>() != null
+                || hit.collider.GetComponentInParent<BossController>() != null) return;  // ese lo cubre ShotHit
             PlayAt(Pick(wallHitClips), hit.point, 0.7f);
         }
     }
@@ -351,7 +352,7 @@ public class GameSfx : MonoBehaviour
         if (radioStaticClip == null) return;
         radioSource.Stop();
         radioSource.clip = radioStaticClip;
-        radioSource.volume = 0.5f;
+        radioSource.volume = 0.5f * GameSettings.SfxVolume;
         // Empezamos en un punto al azar del clip para que cada ráfaga suene distinta.
         float maxStart = Mathf.Max(0f, radioStaticClip.length - radioStaticLength);
         radioSource.time = Random.Range(0f, maxStart);
@@ -396,6 +397,6 @@ public class GameSfx : MonoBehaviour
         if (paused == wasPaused) return;
         wasPaused = paused;
         AudioClip clip = paused ? pauseClip : resumeClip;
-        if (clip) uiSource.PlayOneShot(clip, 0.6f);
+        if (clip) uiSource.PlayOneShot(clip, 0.6f * GameSettings.SfxVolume);
     }
 }

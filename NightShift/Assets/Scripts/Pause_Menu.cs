@@ -11,6 +11,7 @@ public class Pause_Menu : MonoBehaviour
     public string titleScene = "Nivel_Title";
 
     bool paused;
+    bool inputBeforePause = true;
 
     void Start()
     {
@@ -35,10 +36,12 @@ public class Pause_Menu : MonoBehaviour
 
     public void SetPaused(bool value)
     {
+        if (value && !paused) inputBeforePause = FPS_PlayerController.InputEnabled;
         paused = value;
         Time.timeScale = paused ? 0f : 1f;
         AudioListener.pause = paused;
-        FPS_PlayerController.InputEnabled = !paused;
+        // Al reanudar se respeta el bloqueo de la cinemática del jefe.
+        FPS_PlayerController.InputEnabled = !paused && inputBeforePause;
         FPS_PlayerController.LockCursor(!paused);
         if (panel) panel.SetActive(paused);
         if (paused) ShowButtons();

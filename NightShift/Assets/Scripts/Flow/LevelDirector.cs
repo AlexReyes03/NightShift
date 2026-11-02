@@ -129,7 +129,7 @@ public class LevelDirector : MonoBehaviour
 
             if (!zombies.IsWaveRunning(wave))
             {
-                yield return new WaitForSeconds(n == 0 ? 1f : timeBetweenWaves);
+                yield return new WaitForSeconds(n == 0 ? 4.5f : timeBetweenWaves); // la primera deja ver el título del nivel
                 zombies.StartWave(wave);
             }
             while (!zombies.IsWaveCleared(wave)) yield return null;
@@ -154,6 +154,8 @@ public class LevelDirector : MonoBehaviour
         // Llega el helicóptero y barre la calle: los zombies que quedan caen.
         zombies.StopEndlessWave(step.firstWave, killSurvivors: true);
         zombies.PlayExtractionEffects();
+        // El helicóptero despejó la calle: ya se puede cruzar la barricada para buscar las llaves.
+        if (Object_Hitbox.Main) Object_Hitbox.Main.OpenPassage();
         while (!zombies.IsWaveCleared(step.firstWave)) yield return null;
     }
 
@@ -173,7 +175,7 @@ public class LevelDirector : MonoBehaviour
             if (have >= step.amount)
                 SetObjective($"Elimina a los infectados restantes ({(zombies ? zombies.AliveCount : 0)})");
             else
-                SetObjective(step.Format(have, step.amount));
+                SetObjective(step.Format(have, step.amount) + DistanceHint(step.eventId));
             yield return null;
         }
     }
@@ -203,6 +205,29 @@ public class LevelDirector : MonoBehaviour
         GameEvents.RaiseObjectiveEvent("jefe_inicio"); // por si el jefe espera la señal para despertar
         string id = string.IsNullOrEmpty(step.eventId) ? "jefe_derrotado" : step.eventId;
         while (CountOf(id) < 1) yield return null;
+    }
+
+    // Distancia al objetivo pendiente más cercano, para que el jugador sepa hacia dónde ir (rúbrica: guía al jugador).
+    string DistanceHint(string id)
+    {
+        if (!player || string.IsNullOrEmpty(id)) return "";
+        float best = float.MaxValue;
+        foreach (var it in FindObjectsByType<Interactable>(FindObjectsSortMode.None))
+        {
+            bool match = (id == "generador" && it is Generator g && !g.IsOn)
+                      || (id == "llaves_auto" && it is CarKeys)
+                      || (id == "tarjeta_roja" && it is Keycard)
+                      || (id == "puerta_roja" && it is Door d && !d.IsOpen)
+                      || (id.StartsWith("arma_") && it is WeaponPickup);
+            if (match) best = Mathf.Min(best, Vector3.Distance(player.position, it.transform.position));
+        }
+        return best < float.MaxValue ? $" ({Mathf.RoundToInt(best)} m)" : "";
+    }
+
+    // Red de seguridad: si el jugador cae fuera del mapa, regresa al último checkpoint.
+    void Update()
+    {
+        if (player && player.position.y < -15f) CheckpointSystem.TeleportToLast();
     }
 
     bool AllWavesCleared(int first, int count)
@@ -243,6 +268,8 @@ public class LevelDirector : MonoBehaviour
         CheckpointSystem.RestorePlayer();
         // Si la barricada se restauró, los zombies nuevos vuelven a atacarla a ella.
         if (zombies && Object_Hitbox.BarricadeStanding) zombies.ResetBarricadeTargets();
+        var boss = FindFirstObjectByType<BossController>();
+        if (boss) boss.OnRetry();
 
         // El mundo no se reinicia (puertas, generadores, llaves), así que el objetivo nunca retrocede.
         int from = Mathf.Max(CurrentStep, snapshot != null ? snapshot.objectiveStep : 0);

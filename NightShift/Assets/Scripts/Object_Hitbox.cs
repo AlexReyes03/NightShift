@@ -17,6 +17,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     public float hitCooldownPerZombie = 2.5f; // un mismo zombie no puede dañarla más seguido (una animación = un golpe)
     readonly System.Collections.Generic.Dictionary<int, float> lastHitTime = new System.Collections.Generic.Dictionary<int, float>();
     GameObject healthBarInstance;
+    bool passageOpen;
     public GameObject destroyedPrefab;
 
     [Header("Barra de vida")]
@@ -94,10 +95,20 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
         standingCount--;
 
         GameEvents.RaiseObjectiveEvent("barricada_caida");
-        GameEvents.RaiseRadioMessage(radioSpeaker, radioMessage);
+        if (Zombies_Manager.Instance) Zombies_Manager.Instance.End_Fail();
+        else GameEvents.RaiseRadioMessage(radioSpeaker, radioMessage);
 
         if (destroyedPrefab) Instantiate(destroyedPrefab, transform.position, transform.rotation);
         Collapse();
+    }
+
+    // Fin de la resistencia: el jugador ya puede cruzarla (su collider ya no estorba para ir por las llaves).
+    public void OpenPassage()
+    {
+        passageOpen = true;
+        foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        foreach (var o in GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true)) o.enabled = false;
+        if (healthBarInstance) healthBarInstance.SetActive(false);
     }
 
     // Checkpoint: la barricada se levanta otra vez con la vida guardada.
@@ -110,9 +121,9 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
             destroyed = false;
             standingCount++;
             foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = true;
-            foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = true;
+            if (!passageOpen) foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = true;
             foreach (var o in GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true)) o.enabled = true;
-            if (healthBarInstance) healthBarInstance.SetActive(true);
+            if (healthBarInstance && !passageOpen) healthBarInstance.SetActive(true);
             if (healthSlider) healthSlider.gameObject.SetActive(true);
         }
         if (healthSlider) healthSlider.value = currentHealth;

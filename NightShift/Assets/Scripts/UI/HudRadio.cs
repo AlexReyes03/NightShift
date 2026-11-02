@@ -49,6 +49,8 @@ public class HudRadio : MonoBehaviour
         return radio;
     }
 
+    public void ClearQueue() => queue.Clear();
+
     public void Enqueue(string who, string text)
     {
         if (string.IsNullOrEmpty(text)) return;

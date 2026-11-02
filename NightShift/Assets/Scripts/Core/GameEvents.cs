@@ -12,6 +12,7 @@ public static class GameEvents
     public static event Action<float, float> ArmorChanged;       // (armadura actual, armadura máxima)
     public static event Action<Vector3, float> PlayerDamaged;    // (posición del atacante, daño)
     public static event Action PlayerDied;
+    public static event Action PlayerRespawned;                  // reintento desde checkpoint
 
     // ---------------- Armas
     public static event Action<WeaponType, int, int> AmmoChanged; // (arma, cargador, reserva)
@@ -45,6 +46,7 @@ public static class GameEvents
     public static void RaiseArmorChanged(float cur, float max) => ArmorChanged?.Invoke(cur, max);
     public static void RaisePlayerDamaged(Vector3 from, float amount) => PlayerDamaged?.Invoke(from, amount);
     public static void RaisePlayerDied() => PlayerDied?.Invoke();
+    public static void RaisePlayerRespawned() => PlayerRespawned?.Invoke();
 
     public static void RaiseAmmoChanged(WeaponType w, int mag, int reserve) => AmmoChanged?.Invoke(w, mag, reserve);
     public static void RaiseWeaponChanged(WeaponType w) => WeaponChanged?.Invoke(w);
@@ -77,7 +79,7 @@ public static class GameEvents
 
     public static void Clear()
     {
-        HealthChanged = null; ArmorChanged = null; PlayerDamaged = null; PlayerDied = null;
+        HealthChanged = null; ArmorChanged = null; PlayerDamaged = null; PlayerDied = null; PlayerRespawned = null;
         AmmoChanged = null; WeaponChanged = null; ReloadStateChanged = null; ShotFired = null; ShotHit = null; WeaponUnlocked = null; DryFire = null; MeleeSwung = null;
         ZombieKilled = null; ChasingCountChanged = null; ZombieAlerted = null; ZombieAttacked = null;
         WaveStarted = null; ObjectiveChanged = null; ObjectiveEvent = null; InteractPrompt = null; RadioMessage = null;

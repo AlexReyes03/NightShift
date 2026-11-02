@@ -51,7 +51,7 @@ public class CrosshairSpread : MonoBehaviour
     }
 
     // En las pantallas de derrota y victoria la mira no debe verse encima de los botones.
-    void OnGameEnded(bool victory) { levelEnded = true; Hide(); }
+    void OnGameEnded(bool victory) { levelEnded = victory; Hide(); }
     void Hide() => SetVisible(false);
 
     bool hidden, levelEnded;

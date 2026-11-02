@@ -11,6 +11,7 @@ using UnityEngine;
 [Serializable]
 public class SaveData
 {
+    public bool finished;                    // ya se ganó la campaña: no hay nada que continuar
     public int highestLevel = -1;            // índice en SaveSystem.LevelScenes (-1 = sin progreso)
     public int difficulty = (int)DifficultyMode.Normal;
 
@@ -48,7 +49,7 @@ public static class SaveSystem
     }
 
     // Hay partida para "Continuar" (y "Nueva partida" debe pedir confirmación).
-    public static bool HasProgress => Data.highestLevel >= 0;
+    public static bool HasProgress => Data.highestLevel >= 0 && !Data.finished;
 
     // Escena que carga "Continuar".
     public static string ContinueScene =>
@@ -80,6 +81,7 @@ public static class SaveSystem
         if (i < 0) return;
 
         Data.highestLevel = Mathf.Max(Data.highestLevel, Mathf.Min(i + 1, LevelScenes.Length - 1));
+        if (i == LevelScenes.Length - 1) Data.finished = true;
         Data.difficulty = (int)Difficulty.Current;
 
         if (WeaponManager.Instance)

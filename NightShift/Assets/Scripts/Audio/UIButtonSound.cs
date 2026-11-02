@@ -57,6 +57,6 @@ public static class UIAudio
             source.spatialBlend = 0f;          // 2D
             source.ignoreListenerPause = true; // suena en pausa
         }
-        source.PlayOneShot(clip, volume);
+        source.PlayOneShot(clip, volume * GameSettings.SfxVolume);
     }
 }

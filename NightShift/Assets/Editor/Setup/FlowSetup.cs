@@ -388,6 +388,12 @@ public static class FlowSetup
                         text = "Busca las llaves del auto",
                         radioOnComplete = "¡Las tienes! Sube al auto y sal de ahí, Marco.",
                     });
+                steps.Add(new ObjectiveStep
+                {
+                    kind = StepKind.Recolectar, eventId = "arma_escopeta", amount = 1,
+                    text = "Recoge la escopeta junto a las llaves",
+                    radioOnComplete = "Esa escopeta te va a servir. Tecla 2 para sacarla.",
+                });
                 steps.Add(new ObjectiveStep { kind = StepKind.LlegarA, text = "Llega al auto para escapar ({0} m)" });
                 return steps;
             },
@@ -408,6 +414,12 @@ public static class FlowSetup
             },
             Steps = _ => new List<ObjectiveStep>
             {
+                new ObjectiveStep
+                {
+                    kind = StepKind.Recolectar, eventId = "arma_rifle", amount = 1,
+                    text = "Consigue el rifle de asalto",
+                    radioOnComplete = "Con ese rifle ya puedes defenderte. Tecla 3 para sacarlo; clic derecho para apuntar.",
+                },
                 new ObjectiveStep
                 {
                     kind = StepKind.Recolectar, eventId = "generador", amount = 3, firstWave = 0, wavePerEvent = true,

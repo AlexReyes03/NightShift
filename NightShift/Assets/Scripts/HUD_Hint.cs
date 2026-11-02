@@ -22,6 +22,8 @@ public class HUD_Hint : MonoBehaviour
     {
         instance = this;
         group = GetComponent<CanvasGroup>();
+        // Más angosto para no tapar la vida ni la munición.
+        ((RectTransform)transform).sizeDelta = new Vector2(1080f, 90f);
         SetAlpha(0f);
     }
 

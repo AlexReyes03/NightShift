@@ -235,7 +235,6 @@ public class Zombies_Manager : MonoBehaviour
     {
         if (!z || !active.Remove(z)) return;   // ya estaba en el pool (evita meterlo dos veces)
         waveOf.Remove(z);
-        z.CancelInvoke("BackToPool");          // por si se recicla antes de que termine su animación de muerte
         z.gameObject.SetActive(false);
         pool.Push(z);
     }
@@ -310,7 +309,7 @@ public class Zombies_Manager : MonoBehaviour
     {
         if (barricadeDown) return;
         barricadeDown = true;
-        if (radio_Fail && radio_Fail.clip) radio_Fail.PlayOneShot(radio_Fail.clip);
+        if (radio_Fail && radio_Fail.clip) radio_Fail.PlayOneShot(radio_Fail.clip, GameSettings.SfxVolume);
 
         foreach (var z in active)
             if (z && !z.IsDead) z.target = playerTarget;
@@ -322,6 +321,6 @@ public class Zombies_Manager : MonoBehaviour
     public void PlayExtractionEffects()
     {
         if (final) final.SetActive(true);
-        if (radio_Success && radio_Success.clip) radio_Success.PlayOneShot(radio_Success.clip);
+        if (radio_Success && radio_Success.clip) radio_Success.PlayOneShot(radio_Success.clip, GameSettings.SfxVolume);
     }
 }

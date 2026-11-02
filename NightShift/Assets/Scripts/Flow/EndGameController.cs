@@ -80,6 +80,7 @@ public class EndGameController : MonoBehaviour
         Freeze(false);
         showing = false;
         if (director) director.RetryFromCheckpoint();
+        GameEvents.RaisePlayerRespawned();
     }
 
     public void RestartLevel()

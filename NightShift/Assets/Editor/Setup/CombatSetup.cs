@@ -72,6 +72,9 @@ public static class CombatSetup
             weapons[2] = SetupModelWeapon(camT, RifleName, "SM_Wep_AssaultRifle_01", WeaponData.Rifle(), RifleMuzzle, flashTemplate);
         }
 
+        // --- 3b. Cámara del arma: el arma en mano se dibuja encima de todo y no atraviesa paredes.
+        SetupViewmodelCamera(cam, camT);
+
         // --- 4. Componentes del Player ---
         var impacts = GetOrAdd<ImpactEffects>(player);
         if (revolver)
@@ -256,6 +259,35 @@ public static class CombatSetup
     }
 
     // El arma en mano no debe tener física (se caería o empujaría al jugador) ni proyectar sombras.
+    static void SetupViewmodelCamera(Camera cam, Transform camT)
+    {
+        int gun = LayerMask.NameToLayer("Gun");
+        foreach (var w in camT.GetComponentsInChildren<Weapon>(true))
+            foreach (var t in w.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gun;
+        foreach (var r in camT.GetComponentsInChildren<Revolver_Controller>(true))
+            foreach (var t in r.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gun;
+
+        cam.cullingMask &= ~(1 << gun);
+
+        var t2 = camT.Find("Camara_Arma");
+        if (!t2) { t2 = new GameObject("Camara_Arma").transform; t2.SetParent(camT, false); }
+        t2.localPosition = Vector3.zero;
+        t2.localRotation = Quaternion.identity;
+        var vm = GetOrAdd<Camera>(t2.gameObject);
+        vm.clearFlags = CameraClearFlags.Depth;
+        vm.cullingMask = 1 << gun;
+        vm.depth = cam.depth + 1f;
+        vm.nearClipPlane = 0.02f;
+        vm.farClipPlane = 5f;
+        vm.fieldOfView = cam.fieldOfView;
+        vm.allowHDR = cam.allowHDR;
+        vm.useOcclusionCulling = false;
+        GetOrAdd<ViewmodelCamera>(t2.gameObject).main = cam;
+
+        // Rendimiento: lejos no hay nada que justifique dibujar más allá de la niebla y los edificios.
+        cam.farClipPlane = Mathf.Min(cam.farClipPlane, 250f);
+    }
+
     static void PrepareViewmodel(GameObject go)
     {
         foreach (var col in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(col);

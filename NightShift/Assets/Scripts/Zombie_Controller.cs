@@ -45,7 +45,7 @@ public class Zombie_Controller : MonoBehaviour
     public float loseSightDistance = 25f;
     public float loseSightTime = 5f;
     public float searchWaitTime = 3f;
-    public float hitDelay = 0.4f;            // el daño llega cuando la mano golpea, no al empezar la animación
+    public float hitDelay = 0.8f;            // el daño llega cuando la mano golpea, no al empezar la animación
     public float wakeUpDelay = 1.5f;         // al aparecer espera un momento antes de moverse
     public float zigzagInterval = 0.5f;      // Corredor
     public float zigzagAmplitude = 1.5f;
@@ -89,7 +89,8 @@ public class Zombie_Controller : MonoBehaviour
     bool countedAsChaser;
     bool faceGoal;              // girar hacia el objetivo mientras está quieto golpeando
     Vector3 lastKnownPlayerPos;
-    float lostTimer, searchUntil, wakeTime;
+    float normalVoiceVolume = 1f;
+    float lostTimer, searchUntil, searchDeadline, wakeTime;
     float nextTickTime, nextAttackTime, nextPathCheck, nextZigzag;
     float currentTick;
     bool pathOk;
@@ -101,6 +102,7 @@ public class Zombie_Controller : MonoBehaviour
     NavMeshPath path;
 
     static readonly int SpeedParam = Animator.StringToHash("Speed");
+    static readonly int MoveSpeedParam = Animator.StringToHash("MoveSpeed");
     static readonly int AttackParam = Animator.StringToHash("Attack");
     static readonly int DieParam = Animator.StringToHash("Die");
 
@@ -112,6 +114,9 @@ public class Zombie_Controller : MonoBehaviour
         if (!agent) agent = GetComponent<NavMeshAgent>();
         if (!animator) animator = GetComponentInChildren<Animator>();
         renderers = GetComponentsInChildren<Renderer>(true);
+        if (sFX_Normal) normalVoiceVolume = sFX_Normal.volume;
+        // El NavMeshAgent mueve al zombie; la animación no debe desplazarlo.
+        if (animator) animator.applyRootMotion = false;
         baseScale = transform.localScale;
         path = new NavMeshPath();
         currentTick = tickInterval;
@@ -192,7 +197,7 @@ public class Zombie_Controller : MonoBehaviour
         if (Time.time < knockUntil) ApplyKnockback();
 
         if (animator && animator.enabled && agent)
-            animator.SetFloat(SpeedParam, agent.velocity.magnitude);
+            SetLocomotion(agent.velocity.magnitude);
 
         if (faceGoal) FaceTowards(GoalPosition);
 
@@ -203,11 +208,26 @@ public class Zombie_Controller : MonoBehaviour
         }
     }
 
+    // Speed decide caminar o quieto; MoveSpeed acelera el clip para que el corredor no patine.
+    void SetLocomotion(float speed)
+    {
+        animator.SetFloat(SpeedParam, speed);
+        animator.SetFloat(MoveSpeedParam, Mathf.Max(0.5f, speed / 2f));
+    }
+
+    // Si ya está en el clip de ataque lo reinicia; así el trigger no queda armado para después.
+    void PlayAttack()
+    {
+        if (!animator) return;
+        if (animator.GetCurrentAnimatorStateInfo(0).IsTag("Attack")) animator.Play(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, 0f);
+        else animator.SetTrigger(AttackParam);
+    }
+
     void TickAI()
     {
         if (Time.time < knockUntil) return; // mientras lo empujan no decide nada
         if (!player) ResolvePlayer();
-        if (sFX_Normal && !sFX_Normal.isPlaying) sFX_Normal.Play();
+        if (sFX_Normal && !sFX_Normal.isPlaying) { sFX_Normal.volume = normalVoiceVolume * GameSettings.SfxVolume; sFX_Normal.Play(); }
 
         float dist = PlayerAlive ? Vector3.Distance(transform.position, player.position) : float.MaxValue;
         UpdateLod(dist);
@@ -249,7 +269,7 @@ public class Zombie_Controller : MonoBehaviour
         if (Time.time >= nextAttackTime)
         {
             nextAttackTime = Time.time + stats.attackCooldown;
-            if (animator) animator.SetTrigger(AttackParam);
+            PlayAttack();
         }
     }
 
@@ -258,6 +278,7 @@ public class Zombie_Controller : MonoBehaviour
         bool wasHunting = state == State.Chase || state == State.Attack;
         SetState(State.Chase);
         lostTimer = 0f;
+        if (player) lastKnownPlayerPos = player.position; // siempre hay una última posición válida
         if (type == ZombieType.Tanque) provoked = true; // el tanque ignora Busca: persigue hasta morir
         if (!wasHunting) GameEvents.RaiseZombieAlerted(type, transform.position);
     }
@@ -277,7 +298,9 @@ public class Zombie_Controller : MonoBehaviour
         if (CanCharge(dist)) { StartCharge(); return; }
 
         // ¿Lo perdió? (lejos o sin camino durante 5 s). Si fue provocado o cayó la barricada no lo suelta.
-        bool lost = !ForcedOnPlayer && (dist > loseSightDistance || !PathToPlayerComplete());
+        // GDD §20: el Tanque no lo suelta nunca; a los demás solo los mantiene pegados el haber recibido daño.
+        bool lost = !provoked && type != ZombieType.Tanque
+                    && (dist > loseSightDistance || !PathToPlayerComplete());
         if (lost)
         {
             lostTimer += currentTick;
@@ -309,7 +332,7 @@ public class Zombie_Controller : MonoBehaviour
         if (Time.time < nextAttackTime) return;
 
         nextAttackTime = Time.time + stats.attackCooldown;
-        if (animator) animator.SetTrigger(AttackParam);
+        PlayAttack();
         GameEvents.RaiseZombieAttacked(type, transform.position);
         StartCoroutine(HitPlayerAfterDelay());
     }
@@ -343,7 +366,7 @@ public class Zombie_Controller : MonoBehaviour
         chargeUntil = Time.time + chargeMaxDuration;
         nextChargeTime = Time.time + chargeCooldown;
         if (agent && agent.enabled) agent.speed = stats.speed * chargeSpeedMultiplier;
-        if (animator) animator.SetTrigger(AttackParam);
+        PlayAttack();
         GameEvents.RaiseZombieAttacked(type, transform.position);
         MoveTo(chargeTarget);
     }
@@ -370,16 +393,18 @@ public class Zombie_Controller : MonoBehaviour
         SetState(State.Search);
         provoked = false;
         searchUntil = -1f; // todavía no llega a la última posición conocida
+        searchDeadline = Time.time + 10f; // por si el camino está bloqueado: nunca se queda atorado
         MoveTo(lastKnownPlayerPos);
     }
 
     void UpdateSearch(float dist)
     {
-        if (WantsPlayer(dist)) { StartChase(); return; }
+        // En Busca solo lo recupera si de verdad lo detecta (radio y camino libre).
+        if (PlayerAlive && !HasBarricadeGoal && dist <= stats.detectionRadius && PathToPlayerComplete()) { StartChase(); return; }
 
         if (searchUntil < 0f)
         {
-            if (ReachedDestination()) { Stop(); searchUntil = Time.time + searchWaitTime; }
+            if (ReachedDestination() || Time.time >= searchDeadline) { Stop(); searchUntil = Time.time + searchWaitTime; }
         }
         else if (Time.time >= searchUntil)
         {
@@ -400,7 +425,8 @@ public class Zombie_Controller : MonoBehaviour
         if (state == newState) return;
         state = newState;
         faceGoal = false;
-        SetChasing(state == State.Chase || state == State.Attack || state == State.Charge);
+        // También cuenta el asedio a la barricada: la música de combate debe sonar durante la defensa.
+        SetChasing(state == State.Chase || state == State.Attack || state == State.Charge || state == State.Siege);
     }
 
     void SetChasing(bool value)
@@ -567,7 +593,7 @@ public class Zombie_Controller : MonoBehaviour
     {
         provoked = true;
         if (!player) ResolvePlayer();
-        if (PlayerAlive && state != State.Chase && state != State.Attack) StartChase();
+        if (PlayerAlive && state != State.Chase && state != State.Attack && state != State.Charge) StartChase();
     }
 
     public void Die()
@@ -578,7 +604,7 @@ public class Zombie_Controller : MonoBehaviour
         GameEvents.RaiseZombieKilled(type, lastHitHeadshot);
 
         if (sFX_Normal) sFX_Normal.Stop();
-        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip);
+        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip, GameSettings.SfxVolume);
         DisableBody();
         DropLoot();
         StartCoroutine(BackToPoolAfterDeath());
@@ -590,7 +616,7 @@ public class Zombie_Controller : MonoBehaviour
         if (IsDead) return;
         SetState(State.Dead);
         if (sFX_Normal) sFX_Normal.Stop();
-        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip);
+        if (sFX_Die && sFX_Die.clip) sFX_Die.PlayOneShot(sFX_Die.clip, GameSettings.SfxVolume);
         DisableBody();
     }
 
@@ -644,7 +670,7 @@ public class Zombie_Controller : MonoBehaviour
         nextPathCheck = 0f;
         wakeTime = Time.time + wakeUpDelay;
 
-        foreach (var col in GetComponentsInChildren<Collider>()) col.enabled = true;
+        foreach (var col in GetComponentsInChildren<Collider>(true)) col.enabled = true;
         if (animator)
         {
             animator.enabled = true;

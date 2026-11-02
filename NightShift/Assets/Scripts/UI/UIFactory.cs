@@ -113,6 +113,17 @@ public static class UIFactory
         colors.fadeDuration = 0.08f;
         button.colors = colors;
         if (onClick != null) button.onClick.AddListener(onClick);
+
+        // Mismos sonidos que los botones de la escena (hover, confirmar, cancelar).
+        var template = Object.FindFirstObjectByType<UIButtonSound>(FindObjectsInactive.Include);
+        if (template)
+        {
+            var sound = img.gameObject.AddComponent<UIButtonSound>();
+            sound.hoverClip = template.hoverClip;
+            sound.confirmClip = template.confirmClip;
+            sound.cancelClip = template.cancelClip;
+            sound.isCancel = label.Contains("CANCELAR");
+        }
         return button;
     }
 

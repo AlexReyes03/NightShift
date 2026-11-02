@@ -134,6 +134,7 @@ public class MusicManager : MonoBehaviour
         GameEvents.BossHealthChanged += OnBossHealthChanged;
         GameEvents.GameEnded += OnGameEnded;
         GameEvents.PlayerDied += OnPlayerDied;
+        GameEvents.PlayerRespawned += OnRespawned;
     }
 
     void Unsubscribe()
@@ -142,6 +143,7 @@ public class MusicManager : MonoBehaviour
         GameEvents.BossHealthChanged -= OnBossHealthChanged;
         GameEvents.GameEnded -= OnGameEnded;
         GameEvents.PlayerDied -= OnPlayerDied;
+        GameEvents.PlayerRespawned -= OnRespawned;
     }
 
     // Quitar antes de agregar: nunca queda suscrito dos veces.
@@ -152,6 +154,13 @@ public class MusicManager : MonoBehaviour
     }
 
     void OnChasingCountChanged(int count) => chasingCount = count;
+
+    // Reintento desde checkpoint: la música vuelve a la normalidad.
+    void OnRespawned()
+    {
+        gameEnded = false; calmTimer = 0f; chasingCount = 0; bossPhase = 0;
+        SetContext(MusicContext.Exploracion);
+    }
 
     void OnBossHealthChanged(float t, int phase)
     {

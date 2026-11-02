@@ -25,7 +25,7 @@ public class BossController : MonoBehaviour, IDamageable
     public enum BossState { Dormido, Rugido, Persigue, CargaEmbestida, Embestida, Aturdido, PreparaGolpe, Recupera, Invoca, Muerto }
 
     [Header("Vida (GDD §13)")]
-    public float baseHealth = 1500f;
+    public float baseHealth = 4000f;  // el rifle hace 315 de daño/s: con menos, las fases apenas se verían
     [Tooltip("Lo asigna el integrador según la dificultad (Difficulty.EnemyHealthMultiplier).")]
     public float healthMultiplier = 1f;
     [Range(0f, 1f)] public float phase2Threshold = 0.60f;
@@ -48,7 +48,7 @@ public class BossController : MonoBehaviour, IDamageable
     public float chargeMaxRange = 22f;
     public float chargeCooldown = 6f;
     public float chargeHitRadius = 2.2f;     // distancia a la que atropella al jugador
-    public float pillarCheckRadius = 1.6f;   // detección de pilares delante del jefe
+    public float pillarCheckRadius = 1.2f;   // detección de pilares delante del jefe
     public float stunDuration = 3f;
 
     [Header("Golpe de área (30 de daño a menos de 4 m)")]
@@ -88,7 +88,7 @@ public class BossController : MonoBehaviour, IDamageable
     [Header("Radio de la Dra. Sosa")]
     public string radioSpeaker = "Dra. Sosa";
     [TextArea] public string radioPhase2 = "¡Está llamando a los demás! Acaba con los corredores antes de volver con él.";
-    [TextArea] public string radioPhase3 = "¡Se está regenerando! Usa los barriles explosivos, es la única forma de superar su regeneración.";
+    [TextArea] public string radioPhase3 = "¡Se está regenerando! No dejes de disparar y usa los barriles explosivos.";
     [TextArea] public string radioStunned = "¡Chocó con el pilar! Está aturdido, dispárale a la cabeza.";
 
     // ---------------- Estado público (lo lee el HUD, el flujo y la prueba automática)
@@ -134,6 +134,7 @@ public class BossController : MonoBehaviour, IDamageable
     Vector3 lastPosition;
 
     readonly List<Zombie_Controller> minions = new List<Zombie_Controller>();
+    Vector3 homePosition;
     static readonly Collider[] overlapBuffer = new Collider[32];
 
     // =====================================================================
@@ -150,6 +151,7 @@ public class BossController : MonoBehaviour, IDamageable
 
         RecalculateMaxHealth();
         lastPosition = transform.position;
+        homePosition = transform.position;
     }
 
     void OnEnable() { GameEvents.PlayerDied += OnPlayerDied; }
@@ -245,6 +247,7 @@ public class BossController : MonoBehaviour, IDamageable
                 break;
 
             case BossState.Embestida:
+                CameraRecoil.ShakeCamera(0.8f);
                 StopAgent();
                 if (AgentReady()) agent.ResetPath();
                 chargeDir = FlatDirectionToTarget();
@@ -489,7 +492,8 @@ public class BossController : MonoBehaviour, IDamageable
     public void ApplyDamage(float amount, bool headshot)
     {
         if (state == BossState.Muerto || amount <= 0f) return;
-        if (state == BossState.Dormido) Activate(); // si le disparan antes de entrar a la arena
+        if (state == BossState.Dormido) { Activate(); return; } // si le disparan antes de entrar a la arena
+        if (state == BossState.Rugido) return; // inmune mientras ruge: cada fase se alcanza a ver
 
         tookDamage = true;
         lastHitWasHead = headshot;
@@ -507,7 +511,7 @@ public class BossController : MonoBehaviour, IDamageable
         int newPhase = t <= phase3Threshold ? 3 : (t <= phase2Threshold ? 2 : 1);
         if (newPhase <= phase) return; // las fases solo avanzan
 
-        phase = newPhase;
+        phase = Mathf.Min(phase + 1, newPhase); // una por impacto, nunca se salta una fase
         pendingPhaseRoar = true;
 
         if (phase == 2)
@@ -517,7 +521,7 @@ public class BossController : MonoBehaviour, IDamageable
         }
         else if (phase == 3)
         {
-            acidTimer = 0f;
+            acidTimer = acidInterval; // el primer charco sale enseguida
             GameEvents.RaiseRadioMessage(radioSpeaker, radioPhase3);
         }
     }
@@ -539,7 +543,7 @@ public class BossController : MonoBehaviour, IDamageable
         SetTelegraph(false);
         SetTubesGlow(0f);
         SetTrigger("Die");
-        if (deathVoice && deathVoice.clip) deathVoice.PlayOneShot(deathVoice.clip);
+        if (deathVoice && deathVoice.clip) deathVoice.PlayOneShot(deathVoice.clip, GameSettings.SfxVolume);
         else PlayVoice(0.4f);
 
         // Las balas ya no deben chocar con el cadáver.
@@ -547,8 +551,12 @@ public class BossController : MonoBehaviour, IDamageable
 
         // Los corredores invocados mueren con él (el jugador no queda peleando durante la cinemática).
         foreach (var z in minions)
-            if (z && !z.IsDead) z.TakeDamage(99999f, z.transform.position, Vector3.up);
+            if (z && z.isActiveAndEnabled && !z.IsDead) z.End_Die();
         minions.Clear();
+
+        // Durante la cinemática el jugador no controla nada: nada debe poder matarlo.
+        if (PlayerHealth.Instance) PlayerHealth.Instance.damageEnabled = false;
+        DestroyAcidPools();
 
         GameEvents.RaiseBossHealthChanged(0f, phase);
         GameEvents.RaiseZombieKilled(ZombieType.Jefe, lastHitWasHead);
@@ -561,6 +569,33 @@ public class BossController : MonoBehaviour, IDamageable
         yield return BossDeathCinematic.Play(transform, deathCinematicDuration, modelHeight);
         GameEvents.RaiseBossHealthChanged(-1f, 0); // oculta la barra del jefe
         GameEvents.RaiseObjectiveEvent("jefe_derrotado");
+    }
+
+    void DestroyAcidPools()
+    {
+        foreach (var p in FindObjectsByType<AcidPool>(FindObjectsSortMode.None))
+            if (p.gameObject.activeSelf) Destroy(p.gameObject);
+    }
+
+    // Reintento desde checkpoint: el jefe regresa a su lugar con la vida del inicio de su fase actual
+    // y vuelve a despertar cuando el jugador entra de nuevo a la arena.
+    public void OnRetry()
+    {
+        if (state == BossState.Muerto) return;
+        minions.Clear();
+        DestroyAcidPools();
+        state = BossState.Dormido;
+        acidPending = false;
+        pendingPhaseRoar = false;
+        SetTelegraph(false);
+        SetTubesGlow(0f);
+        float top = phase >= 3 ? phase3Threshold : (phase == 2 ? phase2Threshold : 1f);
+        health = maxHealth * top;
+        if (agent && agent.enabled) agent.Warp(homePosition); else transform.position = homePosition;
+        StopAgent();
+        GameEvents.RaiseBossHealthChanged(-1f, 0);
+        var trigger = FindFirstObjectByType<BossArenaTrigger>();
+        if (trigger) trigger.Rearm();
     }
 
     void OnPlayerDied()
@@ -588,7 +623,7 @@ public class BossController : MonoBehaviour, IDamageable
     void DamagePlayer(float amount)
     {
         var ph = PlayerHealth.Instance;
-        if (ph && !ph.IsDead) ph.TakeDamage(amount, transform.position);
+        if (ph && !ph.IsDead) ph.TakeDamage(amount * Difficulty.EnemyDamageMultiplier, transform.position);
     }
 
     bool AgentReady() => agent && agent.enabled && agent.isOnNavMesh;
@@ -656,7 +691,13 @@ public class BossController : MonoBehaviour, IDamageable
                          + Vector3.up * 1f;
         int count = Physics.OverlapSphereNonAlloc(center, pillarCheckRadius, overlapBuffer, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < count; i++)
-            if (overlapBuffer[i].GetComponentInParent<BossPillar>()) return true;
+        {
+            if (!overlapBuffer[i].GetComponentInParent<BossPillar>()) continue;
+            // Solo cuenta un pilar que de verdad esté adelante, no a un lado ni atrás.
+            Vector3 toPillar = overlapBuffer[i].bounds.center - transform.position;
+            toPillar.y = 0f;
+            if (Vector3.Dot(toPillar.normalized, chargeDir) > 0.5f) return true;
+        }
         return false;
     }
 
@@ -680,7 +721,7 @@ public class BossController : MonoBehaviour, IDamageable
     {
         if (!voice || !voice.clip) return;
         voice.pitch = pitch;
-        voice.PlayOneShot(voice.clip);
+        voice.PlayOneShot(voice.clip, GameSettings.SfxVolume);
     }
 
     void SetTelegraph(bool on)

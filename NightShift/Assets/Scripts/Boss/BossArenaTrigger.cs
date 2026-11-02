@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Zona de la arena del jefe. Cuando el jugador entra en el radio, despierta al Paciente Cero
-// y la Dra. Sosa avisa por radio. Se dispara una sola vez.
+// y la Dra. Sosa avisa por radio. Se dispara una vez (Rearm la prepara de nuevo al reintentar).
 // Se revisa por distancia (no por OnTriggerEnter) para no depender de rigidbodies ni capas.
 public class BossArenaTrigger : MonoBehaviour
 {
@@ -16,6 +16,9 @@ public class BossArenaTrigger : MonoBehaviour
     void Update()
     {
         if (fired || !boss) return;
+        // El jefe solo despierta cuando le toca al objetivo del nivel (después de las oleadas).
+        var director = LevelDirector.Instance;
+        if (director && director.CurrentStep < director.steps.Count && director.steps[director.CurrentStep].kind != StepKind.DerrotarJefe) return;
 
         Transform player = PlayerHealth.Instance ? PlayerHealth.Instance.transform : null;
         if (!player && Camera.main) player = Camera.main.transform;
@@ -25,6 +28,8 @@ public class BossArenaTrigger : MonoBehaviour
         d.y = 0f;
         if (d.sqrMagnitude <= radius * radius) Fire();
     }
+
+    public void Rearm() => fired = false;
 
     // También la puede llamar el flujo del nivel para empezar el combate a mano.
     public void Fire()

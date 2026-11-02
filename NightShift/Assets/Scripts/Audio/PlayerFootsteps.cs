@@ -85,7 +85,7 @@ public class PlayerFootsteps : MonoBehaviour
         lastIndex = i;
 
         source.pitch = Random.Range(0.92f, 1.08f);
-        source.PlayOneShot(clips[i], volume);
+        source.PlayOneShot(clips[i], volume * GameSettings.SfxVolume);
     }
 
     Surface CurrentSurface()

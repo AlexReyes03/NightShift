@@ -45,7 +45,7 @@ public class AcidPool : MonoBehaviour
 
         var player = PlayerHealth.Instance;
         if (player && !player.IsDead && IsInside(player.transform.position, radius * shrink))
-            player.TakeDamage(damagePerSecond * tickInterval, transform.position);
+            player.TakeDamage(damagePerSecond * tickInterval * Difficulty.EnemyDamageMultiplier, transform.position);
     }
 
     bool IsInside(Vector3 pos, float r)

@@ -30,7 +30,10 @@ public class ExitZone : MonoBehaviour
     // Respaldo por límites (ver PlayerZone.PlayerWithin).
     void Update()
     {
-        if (!PlayerInside && PlayerZone.PlayerWithin(GetComponent<Collider>())) Enter();
+        // Se recalcula siempre: tras reintentar, el teletransporte puede no disparar OnTriggerExit.
+        bool within = PlayerZone.PlayerWithin(GetComponent<Collider>());
+        if (within) Enter();
+        else PlayerInside = false;
     }
 
     void Enter()

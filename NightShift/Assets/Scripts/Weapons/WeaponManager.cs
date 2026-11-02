@@ -105,6 +105,9 @@ public class WeaponManager : MonoBehaviour
         // No se dispara durante la recarga ni durante el cambio de arma; se respeta la cadencia.
         if (!w || reloading || switching || !w.IsReadyToFire || !playerCamera) return;
 
+        // Tutorial: nunca se queda sin balas (solo disparando se avanza y ahí no hay cajas de munición).
+        if (isMenu && w.Magazine <= 0 && w.Reserve <= 0) w.GiveStartingAmmo();
+
         if (w.Magazine <= 0)
         {
             // Gatillo en vacío: avisa (sonido de "clic") y recarga sola si hay reserva.

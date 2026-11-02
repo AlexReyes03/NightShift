@@ -30,7 +30,7 @@ public class AmbientSoundscape : MonoBehaviour
             loopSource = gameObject.AddComponent<AudioSource>();
             loopSource.clip = loopClip;
             loopSource.loop = true;
-            loopSource.volume = loopVolume;
+            loopSource.volume = loopVolume * GameSettings.SfxVolume;
             loopSource.spatialBlend = 0f;
             loopSource.playOnAwake = false;
             loopSource.Play();
@@ -67,6 +67,6 @@ public class AmbientSoundscape : MonoBehaviour
 
         oneShotSource.transform.position = pos;
         oneShotSource.pitch = Random.Range(0.85f, 1.1f);
-        oneShotSource.PlayOneShot(randomClips[Random.Range(0, randomClips.Length)], randomVolume);
+        oneShotSource.PlayOneShot(randomClips[Random.Range(0, randomClips.Length)], randomVolume * GameSettings.SfxVolume);
     }
 }

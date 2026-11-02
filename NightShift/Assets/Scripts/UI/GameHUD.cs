@@ -63,6 +63,8 @@ public class GameHUD : MonoBehaviour
         GameEvents.RadioMessage += OnRadio;
         GameEvents.BossHealthChanged += OnBoss;
         GameEvents.CheckpointReached += OnCheckpoint;
+        GameEvents.GameEnded += OnGameEndedHud;
+        GameEvents.PlayerRespawned += OnRespawnedHud;
     }
 
     void OnDisable()
@@ -80,6 +82,20 @@ public class GameHUD : MonoBehaviour
         GameEvents.RadioMessage -= OnRadio;
         GameEvents.BossHealthChanged -= OnBoss;
         GameEvents.CheckpointReached -= OnCheckpoint;
+        GameEvents.GameEnded -= OnGameEndedHud;
+        GameEvents.PlayerRespawned -= OnRespawnedHud;
+    }
+
+    // En las pantallas de fin el HUD se oculta para que no se encime con el título.
+    void OnGameEndedHud(bool victory) => SetHudVisible(false);
+    void OnRespawnedHud() => SetHudVisible(true);
+
+    void SetHudVisible(bool on)
+    {
+        var group = GetComponent<CanvasGroup>();
+        if (!group) group = gameObject.AddComponent<CanvasGroup>();
+        group.alpha = on ? 1f : 0f;
+        if (!on && radio) radio.ClearQueue();
     }
 
     void Start()
@@ -330,13 +346,13 @@ public class GameHUD : MonoBehaviour
     void BuildTop(RectTransform root)
     {
         var boss = UIFactory.CreateRect("Jefe", root);
-        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(760f, 70f));
+        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(640f, 70f));
         bossGroup = boss.gameObject;
         bossText = UIFactory.CreateText("Nombre", boss, "PACIENTE CERO", titleFont, 34f, white, TextAlignmentOptions.Center);
-        UIFactory.Place(bossText.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(760f, 38f));
+        UIFactory.Place(bossText.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(640f, 38f));
         bossText.characterSpacing = 6f;
         var bb = UIFactory.CreateBar("Barra", boss, UIFactory.WithAlpha(Color.black, 0.6f), accent, out bossFill);
-        UIFactory.Place(bb, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(760f, 18f));
+        UIFactory.Place(bb, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(640f, 18f));
         bossGroup.SetActive(false);
 
         var timer = UIFactory.CreateRect("Temporizador", root);

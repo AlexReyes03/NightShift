@@ -78,7 +78,8 @@ public class FPS_PlayerController : MonoBehaviour
 
         if (InputEnabled) Look(mouse);
         Move(kb);
-        UpdateCamera(mouse);
+        // Al morir, la cámara la controla PlayerDeathCamera (si no, regresaría a estar de pie).
+        if (!(PlayerHealth.Instance && PlayerHealth.Instance.IsDead)) UpdateCamera(mouse);
     }
 
     // --- Mirar ---

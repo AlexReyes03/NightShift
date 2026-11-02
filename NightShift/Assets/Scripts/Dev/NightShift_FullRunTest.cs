@@ -38,6 +38,7 @@ public class NightShift_FullRunTest : MonoBehaviour
     {
         string line = $"[{Time.realtimeSinceStartup,7:0.0}s] {s}";
         Debug.Log("[FULL] " + line);
+        if (s.StartsWith("FALLA")) errors++;   // una falla de la prueba también cuenta como error
         report.AppendLine(line);
     }
 
@@ -78,7 +79,10 @@ public class NightShift_FullRunTest : MonoBehaviour
         yield return WaitScene("Nivel_Title");
         yield return new WaitForSecondsRealtime(1.5f);
         yield return Shot("titulo_con_continuar");
-        Log($"Continuar visible: {(title = FindFirstObjectByType<Menu_Title>()) && title.continueButton && title.continueButton.activeSelf}");
+        title = FindFirstObjectByType<Menu_Title>();
+        bool continueVisible = title && title.continueButton && title.continueButton.activeSelf;
+        Log($"Continuar visible tras ganar: {continueVisible}");
+        if (continueVisible) Log("FALLA: tras ganar la campaña no debe haber Continuar");
         yield return Finish();
     }
 
@@ -139,6 +143,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         end.RetryFromCheckpoint();
         yield return new WaitForSecondsRealtime(2f);
         Log($"Reintento: vida {PlayerHealth.Instance.Health}, IsDead={PlayerHealth.Instance.IsDead}, timeScale={Time.timeScale}");
+        if (PlayerHealth.Instance.IsDead || Time.timeScale != 1f) Log("FALLA: el reintento no restauró al jugador");
         yield return Shot("reintento_checkpoint");
     }
 
@@ -161,6 +166,7 @@ public class NightShift_FullRunTest : MonoBehaviour
                     item.Interact(FindFirstObjectByType<PlayerInteractor>());
                     Log($"Interact: {item.GetType().Name} ({step.eventId})");
                     yield return new WaitForSeconds(0.5f);
+                    if (item is WeaponPickup wp) yield return ExerciseWeapon(wp.type);
                 }
                 else
                 {
@@ -190,11 +196,53 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (step.kind == StepKind.DerrotarJefe) yield return FightBoss();
     }
 
-    bool bossShots;
+    // Cambia al arma recogida, dispara, recarga y comprueba que la munición de verdad cambia.
+    IEnumerator ExerciseWeapon(WeaponType type)
+    {
+        var wm = WeaponManager.Instance;
+        if (!wm || !wm.IsUnlocked(type)) { Log($"FALLA: {type} no quedó desbloqueada"); yield break; }
+        Time.timeScale = 1f;
+        wm.SwitchTo(type);
+        yield return new WaitForSecondsRealtime(wm.switchTime + 0.2f);
+        var w = wm.CurrentWeapon;
+        if (!w || w.Type != type) { Log($"FALLA: no cambió a {type}"); yield break; }
+        int before = w.Magazine;
+        wm.PullTrigger();
+        yield return new WaitForSecondsRealtime(0.3f);
+        yield return Shot("arma_" + type);
+        if (w.Magazine != before - 1) Log($"FALLA: {type} no gastó bala ({before} → {w.Magazine})");
+        int reserve = w.Reserve;
+        wm.TryReload();
+        float limit = Time.realtimeSinceStartup + 8f;
+        while (wm.IsReloading && Time.realtimeSinceStartup < limit) yield return null;
+        if (w.Magazine != before || w.Reserve >= reserve) Log($"FALLA: {type} no recargó (cargador {w.Magazine}, reserva {w.Reserve})");
+        Log($"Arma {type}: disparo y recarga correctos ({w.Magazine}/{w.Reserve})");
+        Time.timeScale = 4f;
+    }
+
+    // Morir contra el jefe y reintentar: debe volver dormido, sin barra, y despertar otra vez.
+    IEnumerator TestBossRetry(BossController boss)
+    {
+        bossRetryTested = true;
+        var hp = PlayerHealth.Instance;
+        hp.TakeDamage(9999f, boss.transform.position);
+        yield return new WaitForSecondsRealtime(3f);
+        var end = FindFirstObjectByType<EndGameController>();
+        if (!end) { Log("FALLA: sin EndGameController en el jefe"); yield break; }
+        end.RetryFromCheckpoint();
+        yield return new WaitForSecondsRealtime(1f);
+        Log($"Retry jefe: estado {boss.State}, vida {boss.Health:0}/{boss.MaxHealth:0}, charcos {FindObjectsByType<AcidPool>(FindObjectsSortMode.None).Length}");
+        if (boss.State != BossController.BossState.Dormido) Log("FALLA: el jefe no regresó a Dormido");
+        if (FindObjectsByType<AcidPool>(FindObjectsSortMode.None).Any(p => p.gameObject.activeSelf)) Log("FALLA: quedaron charcos tras reintentar");
+        yield return Shot("jefe_reintento");
+    }
+
+    bool bossShots, bossRetryTested;
     IEnumerator FightBoss()
     {
         var boss = FindFirstObjectByType<BossController>();
         if (!boss || boss.IsDead) yield break;
+        if (boss.IsActive && !bossRetryTested) { yield return TestBossRetry(boss); yield break; }
         if (!boss.IsActive)
         {
             Teleport(boss.transform.position - boss.transform.forward * 8f);
@@ -204,6 +252,9 @@ public class NightShift_FullRunTest : MonoBehaviour
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("jefe_fase1");
         }
+        // Mientras ruge es inmune: se espera a que termine.
+        float rugido = Time.realtimeSinceStartup + 6f;
+        while (boss.State == BossController.BossState.Rugido && Time.realtimeSinceStartup < rugido) yield return null;
         // Baja la vida por fases para ver cada una.
         boss.ApplyDamage(boss.MaxHealth * 0.45f, false);
         yield return new WaitForSecondsRealtime(1.5f);
@@ -238,6 +289,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (id.Contains("generador")) return all.OfType<Generator>().FirstOrDefault(g => !g.IsOn);
         if (id.Contains("llaves")) return all.OfType<CarKeys>().FirstOrDefault();
         if (id.Contains("tarjeta")) return all.OfType<Keycard>().FirstOrDefault();
+        if (id.StartsWith("arma_")) return all.OfType<WeaponPickup>().FirstOrDefault(w => id == "arma_" + w.type.ToString().ToLowerInvariant());
         if (id.Contains("puerta")) return all.OfType<Door>().FirstOrDefault(d => !d.IsOpen);
         return null;
     }

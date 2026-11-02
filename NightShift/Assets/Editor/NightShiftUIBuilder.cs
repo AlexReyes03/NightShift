@@ -317,11 +317,11 @@ public static class NightShiftUIBuilder
 
         // --- Pie: controles y versión
         var controls = CreateText("Controles", root,
-            "WASD  MOVERSE   ·   RATÓN  APUNTAR   ·   CLIC  DISPARAR   ·   SHIFT  CORRER   ·   ESPACIO  SALTAR   ·   ESC  PAUSA",
+            "WASD  MOVERSE  ·  CLIC  DISPARAR  ·  R  RECARGAR  ·  E  USAR  ·  V  GOLPE  ·  1-2-3  ARMAS  ·  SHIFT  CORRER  ·  ESPACIO  SALTAR  ·  ESC  PAUSA",
             kit.body, 22f, A(ColGrey, 0.9f), TextAlignmentOptions.BottomLeft);
         controls.characterSpacing = 2f;
         BottomLeft(controls.rectTransform, new Vector2(150, 70), new Vector2(1300, 34));
-        var version = CreateText("Version", root, "v1.0  ·  PROYECTO INTEGRADOR  ·  UTEZ 2026", kit.body, 18f, A(ColGrey, 0.6f), TextAlignmentOptions.BottomLeft);
+        var version = CreateText("Version", root, "v1.1  ·  PROYECTO INTEGRADOR  ·  UTEZ 2026", kit.body, 18f, A(ColGrey, 0.6f), TextAlignmentOptions.BottomLeft);
         version.characterSpacing = 3f;
         BottomLeft(version.rectTransform, new Vector2(150, 38), new Vector2(900, 28));
 
@@ -412,9 +412,9 @@ public static class NightShiftUIBuilder
         var assets = CreateText("Recursos", prt,
             "Proyecto integrador · Desarrollo de videojuegos en Unity · UTEZ 2026\n" +
             "Modelos y efectos: POLYGON Apocalypse y POLYGON Particle FX (Synty Studios)\n" +
-            "Tipografías: Bebas Neue y Barlow Condensed (SIL Open Font License)",
+            "Tipografías: Bebas Neue y Barlow Condensed (SIL Open Font License)\nAudio y música: bibliotecas CC0 (detalle en LICENSES.md del proyecto)",
             kit.body, 20f, ColGrey, TextAlignmentOptions.TopLeft);
-        TopLeft(assets.rectTransform, new Vector2(50, -452), new Vector2(660, 90));
+        TopLeft(assets.rectTransform, new Vector2(50, -452), new Vector2(660, 100));
 
         var back = CreateMenuButton(prt, "Btn_Volver", "VOLVER", kit.title, new Vector2(660, 62), TextAlignmentOptions.Left);
         TopLeft((RectTransform)back.transform, new Vector2(50, -556), new Vector2(660, 62));

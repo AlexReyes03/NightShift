@@ -20,6 +20,14 @@ public static class BossDeathCinematic
             cam.depth = main.depth + 10f;
             main.enabled = false;        // el AudioListener sigue en el objeto de la cámara principal
         }
+        // Sin arma en mano ni HUD encima de la cinemática.
+        var hiddenCams = new System.Collections.Generic.List<Camera>();
+        if (main)
+            foreach (var c in main.GetComponentsInChildren<Camera>())
+                if (c != main && c.enabled) { c.enabled = false; hiddenCams.Add(c); }
+        var hiddenCanvases = new System.Collections.Generic.List<Canvas>();
+        foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            if (c.enabled && c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay) { c.enabled = false; hiddenCanvases.Add(c); }
 
         // Encuadre: del lado donde estaba el jugador, girado 35° para ver al jefe de tres cuartos.
         Vector3 basePos = subject.position;
@@ -28,8 +36,17 @@ public static class BossDeathCinematic
         side = side.sqrMagnitude > 0.01f ? side.normalized : -subject.forward;
         side = Quaternion.Euler(0f, 35f, 0f) * side;
 
-        Vector3 startPos = basePos + side * (subjectHeight * 2.2f) + Vector3.up * (subjectHeight * 0.9f);
-        Vector3 endPos   = basePos + side * (subjectHeight * 1.5f) + Vector3.up * (subjectHeight * 0.45f);
+        // Se prueban 8 ángulos y se usa el primero sin obstáculos entre la cámara y el jefe.
+        Vector3 chest = basePos + Vector3.up * (subjectHeight * 0.5f);
+        Vector3 startPos = Vector3.zero, endPos = Vector3.zero;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, 45f * i, 0f) * side;
+            startPos = basePos + dir * (subjectHeight * 2.2f) + Vector3.up * (subjectHeight * 0.9f);
+            endPos   = basePos + dir * (subjectHeight * 1.5f) + Vector3.up * (subjectHeight * 0.45f);
+            if (!Physics.Linecast(chest, startPos, ~0, QueryTriggerInteraction.Ignore)
+                && !Physics.Linecast(chest, endPos, ~0, QueryTriggerInteraction.Ignore)) break;
+        }
 
         float t = 0f;
         while (t < duration)
@@ -45,6 +62,8 @@ public static class BossDeathCinematic
 
         Object.Destroy(go);
         if (main) main.enabled = true;
+        foreach (var c in hiddenCams) if (c) c.enabled = true;
+        foreach (var c in hiddenCanvases) if (c) c.enabled = true;
         FPS_PlayerController.InputEnabled = true;
     }
 }

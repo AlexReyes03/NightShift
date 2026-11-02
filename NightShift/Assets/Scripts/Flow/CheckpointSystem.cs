@@ -85,10 +85,32 @@ public static class CheckpointSystem
             GameEvents.RaiseArmorChanged(health.Armor, health.maxArmor);
         }
 
-        if (s.hasWeapons && WeaponManager.Instance) WeaponManager.Instance.SetState(s.weapons);
+        if (s.hasWeapons && WeaponManager.Instance)
+        {
+            // El mundo no se reinicia: lo recogido después del checkpoint no reaparece, así que se conserva.
+            var now = WeaponManager.Instance.GetState();
+            for (int i = 0; i < 3; i++)
+            {
+                s.weapons.unlocked[i] |= now.unlocked[i];
+                s.weapons.reserve[i] = Mathf.Max(s.weapons.reserve[i], now.reserve[i]);
+                s.weapons.magazine[i] = Mathf.Max(s.weapons.magazine[i], now.magazine[i]);
+            }
+            WeaponManager.Instance.SetState(s.weapons);
+        }
         // La barricada vuelve a como estaba en el checkpoint (si seguía en pie).
         if (s.barricadeHealth > 0f && Object_Hitbox.Main) Object_Hitbox.Main.Restore(s.barricadeHealth);
         return true;
+    }
+
+    // Red de seguridad: regresa al jugador a la posición del checkpoint sin tocar vida ni armas.
+    public static void TeleportToLast()
+    {
+        var player = FindPlayer();
+        if (!HasCheckpoint || !player) return;
+        var cc = player.GetComponent<CharacterController>();
+        if (cc) cc.enabled = false;
+        player.position = last.position;
+        if (cc) cc.enabled = true;
     }
 
     static Transform FindPlayer()
