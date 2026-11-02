@@ -93,7 +93,7 @@ public class NightShift_FullRunTest : MonoBehaviour
 
         if (testDefeat) yield return TestDefeatAndRetry();
 
-        float timeout = Time.realtimeSinceStartup + 240f;
+        float timeout = Time.realtimeSinceStartup + 150f;
         int lastStep = -1;
         Time.timeScale = 4f; // acelera oleadas y temporizadores
         while (!director.Completed && Time.realtimeSinceStartup < timeout)
@@ -171,7 +171,17 @@ public class NightShift_FullRunTest : MonoBehaviour
                 break;
             case StepKind.LlegarA:
                 var exit = FindFirstObjectByType<ExitZone>();
-                if (exit) { Teleport(exit.transform.position); yield return new WaitForSeconds(0.5f); }
+                if (exit)
+                {
+                    Teleport(exit.transform.position);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    var hpT = PlayerHealth.Instance ? PlayerHealth.Instance.transform : null;
+                    var ctrl = FindFirstObjectByType<FPS_PlayerController>();
+                    Log($"Salida: exit {exit.transform.position} | PlayerHealth en {(hpT ? hpT.name + " " + hpT.position : "null")} | " +
+                        $"controller en {(ctrl ? ctrl.name + " " + ctrl.transform.position : "null")} | dentro={PlayerZone.PlayerWithin(exit.GetComponent<Collider>())} " +
+                        $"inside={exit.PlayerInside} bounds={exit.GetComponent<Collider>().bounds}");
+                }
+                else Log("FALLA: no hay ExitZone activa");
                 break;
             case StepKind.DerrotarJefe:
                 KillSomeZombies();

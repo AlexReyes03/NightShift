@@ -43,6 +43,80 @@ public static class NightShiftVerify
         if (Application.isBatchMode && s.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
+    // ¿Se puede llegar caminando a cada objetivo? Calcula caminos por el NavMesh desde donde aparece el jugador
+    // hasta cada marcador importante de cada nivel. Batch: -executeMethod NightShiftVerify.CheckReachability
+    [MenuItem("NightShift/Check Reachability")]
+    public static void CheckReachability()
+    {
+        string[] levels = { "Assets/Scenes/Nivel_Game.unity", "Assets/Scenes/Nivel_2.unity", "Assets/Scenes/Nivel_3.unity" };
+        string[] important = { "Marker_Keys", "Marker_Exit", "Marker_Generator", "Marker_Keycard", "Marker_Door", "Marker_Weapon",
+                               "Marker_Checkpoint", "Marker_Boss_Spawn", "Marker_Medkit", "Marker_Armor", "Marker_Ammo" };
+        foreach (var path in levels)
+        {
+            if (!File.Exists(path)) continue;
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            var player = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Player");
+            if (!player) { Debug.LogError($"[Reach] {path}: sin Player"); continue; }
+            if (!UnityEngine.AI.NavMesh.SamplePosition(player.transform.position, out var startHit, 3f, UnityEngine.AI.NavMesh.AllAreas))
+            { Debug.LogError($"[Reach] {path}: el jugador no está sobre el NavMesh ({player.transform.position})"); continue; }
+            var navPath = new UnityEngine.AI.NavMeshPath();
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                                    .Where(t => important.Any(t.name.StartsWith)).OrderBy(t => t.name))
+            {
+                string status;
+                // Una puerta se usa desde enfrente: se prueba 3 m delante y detrás de la hoja.
+                Vector3 probe = t.position;
+                if (t.name.StartsWith("Marker_Door"))
+                    foreach (var side in new[] { t.forward * 3f, -t.forward * 3f, t.right * 3f, -t.right * 3f })
+                        if (UnityEngine.AI.NavMesh.SamplePosition(t.position + side, out var sh, 2.5f, UnityEngine.AI.NavMesh.AllAreas)
+                            && UnityEngine.AI.NavMesh.CalculatePath(startHit.position, sh.position, UnityEngine.AI.NavMesh.AllAreas, navPath)
+                            && navPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete) { probe = sh.position; break; }
+                if (!UnityEngine.AI.NavMesh.SamplePosition(probe, out var goal, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
+                    status = "SIN NAVMESH CERCA";
+                else
+                {
+                    UnityEngine.AI.NavMesh.CalculatePath(startHit.position, goal.position, UnityEngine.AI.NavMesh.AllAreas, navPath);
+                    float len = 0f;
+                    for (int i = 1; i < navPath.corners.Length; i++) len += Vector3.Distance(navPath.corners[i - 1], navPath.corners[i]);
+                    status = navPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete ? $"ok ({len:0} m)" : $"NO ALCANZABLE ({navPath.status})";
+                }
+                Debug.Log($"[Reach] {Path.GetFileNameWithoutExtension(path)} {t.name} {t.position} → {status}");
+            }
+        }
+    }
+
+    // Mapa de alcance: vista aérea con cada punto del NavMesh en verde (se llega desde el inicio) o rojo (no se llega).
+    // Batch: -executeMethod NightShiftVerify.ReachMap -scene <ruta> -rect cx,cz,tamaño -screenshotDir <carpeta>
+    public static void ReachMap()
+    {
+        string scenePath = GetArg("-scene");
+        var r = GetArg("-rect").Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        string dir = GetArg("-screenshotDir") ?? Path.GetTempPath();
+        var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+        var player = scene.GetRootGameObjects().First(g => g.name == "Player");
+        UnityEngine.AI.NavMesh.SamplePosition(player.transform.position, out var start, 3f, UnityEngine.AI.NavMesh.AllAreas);
+
+        const int N = 200;
+        float cx = r[0], cz = r[1], size = r[2], step = size / N;
+        var tex = new Texture2D(N, N, TextureFormat.RGB24, false);
+        var navPath = new UnityEngine.AI.NavMeshPath();
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                var p = new Vector3(cx - size / 2 + (x + 0.5f) * step, 1f, cz - size / 2 + (y + 0.5f) * step);
+                Color c = Color.black;
+                if (UnityEngine.AI.NavMesh.SamplePosition(p, out var h, step * 0.7f, UnityEngine.AI.NavMesh.AllAreas))
+                {
+                    UnityEngine.AI.NavMesh.CalculatePath(start.position, h.position, UnityEngine.AI.NavMesh.AllAreas, navPath);
+                    c = navPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete ? new Color(0.2f, 0.8f, 0.3f) : new Color(0.85f, 0.15f, 0.15f);
+                }
+                tex.SetPixel(x, y, c);
+            }
+        tex.Apply();
+        File.WriteAllBytes(Path.Combine(dir, Path.GetFileNameWithoutExtension(scenePath) + "_reach.png"), tex.EncodeToPNG());
+        Debug.Log("[Reach] mapa guardado");
+    }
+
     static void ConfigureStandalone()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX &&

@@ -41,7 +41,7 @@ public static class NightShiftLevelBuilder
         var region = new Region(5f, -42f, 145f, 142f);
         var markers = new List<M>
         {
-            new M("Marker_Generator_1", 119, 45), new M("Marker_Generator_2", 47, 47), new M("Marker_Generator_3", -39, -71),
+            new M("Marker_Generator_1", 95, -78), new M("Marker_Generator_2", 47, 47), new M("Marker_Generator_3", -39, -71),
             // Salida: la reja del puente (requiere la tarjeta roja del estacionamiento norte) y, detrás, el puente.
             new M("Marker_Keycard_Roja", 52, 52),
             new M("Marker_Door_Roja", -112, 1, yaw: 90f, scale: new Vector3(12f, 1.4f, 1f)),
@@ -58,7 +58,7 @@ public static class NightShiftLevelBuilder
             new M("Marker_Spawn_7", 20, -20), new M("Marker_Spawn_8", 70, -150),
         };
         Build("Nivel_2", region, new Vector3(0, 0, -145), 0f, markers,
-            lights: new[] { (new Vector3(119, 3, 45), new Color(1f, 0.35f, 0.25f)), (new Vector3(47, 3, 47), new Color(1f, 0.35f, 0.25f)),
+            lights: new[] { (new Vector3(95, 3, -78), new Color(1f, 0.35f, 0.25f)), (new Vector3(47, 3, 47), new Color(1f, 0.35f, 0.25f)),
                             (new Vector3(-39, 3, -71), new Color(1f, 0.35f, 0.25f)), (new Vector3(-118, 4, 1), new Color(1f, 0.75f, 0.45f)),
                             (new Vector3(0, 4, -145), new Color(1f, 0.7f, 0.4f)) });
     }
@@ -115,7 +115,10 @@ public static class NightShiftLevelBuilder
             new M("Marker_Ammo_Pistola_1", -5.6f, -1.3f), new M("Marker_Ammo_Pistola_2", 5.6f, -1.3f),
             new M("Marker_Medkit_1", -10f, -3f), new M("Marker_Armor_1", 10f, -3f),
         };
+        var player1 = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Player");
+        reachFrom = player1 ? player1.transform.position : (Vector3?)null;
         foreach (var m in list) Place(root, m.name, m.pos, snap: true);
+        reachFrom = null;
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Debug.Log($"[LevelBuilder] Marcadores del Nivel 1: {root.childCount}");
@@ -138,7 +141,9 @@ public static class NightShiftLevelBuilder
         var player = PlacePlayer(scene, start, yaw);
 
         var root = ResetMarkersRoot(scene);
+        reachFrom = player.transform.position;
         foreach (var m in markers) Place(root, m.name, m.pos, snap: true, m.yaw, m.scale);
+        reachFrom = null;
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -306,9 +311,37 @@ public static class NightShiftLevelBuilder
         go.transform.localScale = scale ?? Vector3.one;
     }
 
-    // Ajusta un punto XZ al NavMesh (o al suelo) para que nada quede dentro de un edificio o flotando.
+    // Inicio del jugador: los marcadores se colocan donde se puede llegar caminando desde aquí.
+    static Vector3? reachFrom;
+
+    // Ajusta un punto XZ al NavMesh. Si hay inicio del jugador, busca en anillos (hasta 45 m) el punto más
+    // cercano al que se llega caminando desde él (path completo), para que ningún objetivo quede inalcanzable.
     static Vector3 Snap(Vector3 p)
     {
+        if (reachFrom.HasValue && NavMesh.SamplePosition(reachFrom.Value, out var start, 3f, NavMesh.AllAreas))
+        {
+            var path = new NavMeshPath();
+            for (float radius = 0f; radius <= 45f; radius += 2.5f)
+            {
+                int samples = radius == 0f ? 1 : 16;
+                Vector3? best = null; float bestD = float.MaxValue;
+                for (int i = 0; i < samples; i++)
+                {
+                    float a = i * Mathf.PI * 2f / samples;
+                    var c = new Vector3(p.x + Mathf.Cos(a) * radius, 1f, p.z + Mathf.Sin(a) * radius);
+                    if (!NavMesh.SamplePosition(c, out var h, 2f, NavMesh.AllAreas)) continue;
+                    if (!NavMesh.CalculatePath(start.position, h.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                    float d = Vector3.Distance(new Vector3(h.position.x, 0, h.position.z), new Vector3(p.x, 0, p.z));
+                    if (d < bestD) { bestD = d; best = h.position; }
+                }
+                if (best.HasValue)
+                {
+                    if (bestD > 3f) Debug.Log($"[LevelBuilder] Marcador movido {bestD:0} m para que sea alcanzable: {p} → {best.Value}");
+                    return best.Value;
+                }
+            }
+            Debug.LogWarning($"[LevelBuilder] Ningún punto alcanzable cerca de {p}");
+        }
         // Se busca desde el nivel de la calle (y ≈ 1) para no caer sobre techos.
         var probe = new Vector3(p.x, 1f, p.z);
         if (NavMesh.SamplePosition(probe, out var nh, 12f, NavMesh.AllAreas)) return nh.position;
