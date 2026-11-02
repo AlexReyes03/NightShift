@@ -3887,9 +3887,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e9f7ba06a3ef8140a93955e3d463fe8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 200
+  maxHealth: 300
   multiplier: 1
-  zombieHitDamage: 15
+  zombieHitDamage: 5
   destroyedPrefab: {fileID: 0}
   showHealthBar: 1
   healthBarPrefab: {fileID: 2184247146299554881, guid: 10e95a9f541ac2a4db2539803aca401c, type: 3}

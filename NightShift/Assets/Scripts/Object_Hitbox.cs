@@ -13,7 +13,10 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
 
     public float maxHealth = 100f;
     public float multiplier = 1f;
-    public float zombieHitDamage = 15f;     // daño por cada golpe de un zombie
+    public float zombieHitDamage = 5f;      // daño por cada golpe de un zombie
+    public float hitCooldownPerZombie = 2.5f; // un mismo zombie no puede dañarla más seguido (una animación = un golpe)
+    readonly System.Collections.Generic.Dictionary<int, float> lastHitTime = new System.Collections.Generic.Dictionary<int, float>();
+    GameObject healthBarInstance;
     public GameObject destroyedPrefab;
 
     [Header("Barra de vida")]
@@ -51,6 +54,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     {
         if (!showHealthBar || !healthBarPrefab) return;
         var bar = Instantiate(healthBarPrefab, transform.position + healthBarOffset, Quaternion.identity, transform);
+        healthBarInstance = bar;
         healthSlider = bar.GetComponentInChildren<Slider>();
         if (healthSlider)
         {
@@ -61,8 +65,13 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
 
     void OnCollisionEnter(Collision collision)
     {
-        if (collision.gameObject.CompareTag("Zombie_Hit"))
-            TakeDamage(zombieHitDamage, collision.GetContact(0).point, collision.GetContact(0).normal);
+        if (!collision.gameObject.CompareTag("Zombie_Hit")) return;
+        // La mano del zombie puede chocar varias veces en un solo golpe: se cuenta una vez por zombie.
+        var zombie = collision.gameObject.GetComponentInParent<Zombie_Controller>();
+        int key = zombie ? zombie.GetInstanceID() : collision.gameObject.GetInstanceID();
+        if (lastHitTime.TryGetValue(key, out float last) && Time.time - last < hitCooldownPerZombie) return;
+        lastHitTime[key] = Time.time;
+        TakeDamage(zombieHitDamage, collision.GetContact(0).point, collision.GetContact(0).normal);
     }
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
@@ -94,5 +103,6 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
         foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         foreach (var o in GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>()) o.enabled = false;
         if (healthSlider) healthSlider.gameObject.SetActive(false);
+        if (healthBarInstance) healthBarInstance.SetActive(false); // la barra completa (fondo incluido)
     }
 }
