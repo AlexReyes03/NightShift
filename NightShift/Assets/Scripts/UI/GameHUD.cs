@@ -166,6 +166,8 @@ public class GameHUD : MonoBehaviour
 
     void OnAmmo(WeaponType w, int mag, int reserve)
     {
+        // Recoger munición de otra arma no debe cambiar lo que muestra el HUD.
+        if (WeaponManager.Instance && w != WeaponManager.Instance.Current) return;
         if (w != currentWeapon) OnWeapon(w);
         string magColor = ColorUtility.ToHtmlStringRGB(mag <= 0 ? accent : white);
         ammoText.text = $"<color=#{magColor}>{mag}</color><size=60%><color=#{ColorUtility.ToHtmlStringRGB(grey)}> / {reserve}</color></size>";

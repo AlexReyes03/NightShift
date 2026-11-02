@@ -59,12 +59,20 @@ public class Pause_Menu : MonoBehaviour
     {
         if (buttonsGroup) buttonsGroup.SetActive(false);
         if (optionsPanel) optionsPanel.SetActive(true);
+        SetTitleVisible(false); // el título quedaría asomado detrás del panel
     }
 
     public void ShowButtons()
     {
         if (optionsPanel) optionsPanel.SetActive(false);
         if (buttonsGroup) buttonsGroup.SetActive(true);
+        SetTitleVisible(true);
+    }
+
+    void SetTitleVisible(bool on)
+    {
+        var title = panel ? panel.transform.Find("Titulo") : null;
+        if (title) title.gameObject.SetActive(on);
     }
 
     public void GoToTitle()
