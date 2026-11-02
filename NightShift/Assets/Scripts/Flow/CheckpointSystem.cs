@@ -22,6 +22,7 @@ public static class CheckpointSystem
         public WeaponManager.State weapons;
         public bool[] clearedWaves;   // oleadas agotadas al pasar por el checkpoint
         public int objectiveStep;     // paso del objetivo al pasar por el checkpoint
+        public float barricadeHealth = -1f; // vida de la barricada (Nivel 1); -1 = no hay
     }
 
     static Snapshot last;
@@ -51,6 +52,7 @@ public static class CheckpointSystem
             weapons = weapons ? weapons.GetState() : default,
             clearedWaves = Zombies_Manager.Instance ? Zombies_Manager.Instance.GetClearedWaves() : null,
             objectiveStep = objectiveStep,
+            barricadeHealth = Object_Hitbox.Main ? Object_Hitbox.Main.Health : -1f,
         };
     }
 
@@ -84,6 +86,8 @@ public static class CheckpointSystem
         }
 
         if (s.hasWeapons && WeaponManager.Instance) WeaponManager.Instance.SetState(s.weapons);
+        // La barricada vuelve a como estaba en el checkpoint (si seguía en pie).
+        if (s.barricadeHealth > 0f && Object_Hitbox.Main) Object_Hitbox.Main.Restore(s.barricadeHealth);
         return true;
     }
 

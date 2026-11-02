@@ -284,6 +284,12 @@ public class Zombies_Manager : MonoBehaviour
 
     // Al reintentar: se quitan los zombies y las oleadas a medias vuelven a empezar desde cero.
     // Las agotadas (antes del checkpoint o después) se quedan agotadas: los spawners no se repiten.
+    // Checkpoint con la barricada de nuevo en pie: los zombies que aparezcan van otra vez a la barricada.
+    public void ResetBarricadeTargets()
+    {
+        barricadeDown = barrincada == null || targets == null || targets.Length == 0;
+    }
+
     public void ResetForCheckpoint(bool[] clearedAtCheckpoint)
     {
         for (int i = 0; i < waves.Count; i++)

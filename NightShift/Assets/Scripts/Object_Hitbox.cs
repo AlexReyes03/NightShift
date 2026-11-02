@@ -36,9 +36,14 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     Slider healthSlider;
 
     public bool IsDestroyed => destroyed;
+    public float Health => destroyed ? 0f : currentHealth;
+
+    // La barricada de la escena (para checkpoints).
+    public static Object_Hitbox Main { get; private set; }
 
     void Awake()
     {
+        Main = this;
         currentHealth = maxHealth;
         InitializeHealthBar();
     }
@@ -93,6 +98,24 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
 
         if (destroyedPrefab) Instantiate(destroyedPrefab, transform.position, transform.rotation);
         Collapse();
+    }
+
+    // Checkpoint: la barricada se levanta otra vez con la vida guardada.
+    public void Restore(float health)
+    {
+        currentHealth = Mathf.Clamp(health, 1f, maxHealth);
+        lastHitTime.Clear();
+        if (destroyed)
+        {
+            destroyed = false;
+            standingCount++;
+            foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+            foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = true;
+            foreach (var o in GetComponentsInChildren<UnityEngine.AI.NavMeshObstacle>(true)) o.enabled = true;
+            if (healthBarInstance) healthBarInstance.SetActive(true);
+            if (healthSlider) healthSlider.gameObject.SetActive(true);
+        }
+        if (healthSlider) healthSlider.value = currentHealth;
     }
 
     // Se esconde en lugar de destruirse: Zombies_Manager guarda una referencia a la barricada

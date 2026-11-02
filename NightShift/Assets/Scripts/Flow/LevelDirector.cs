@@ -241,6 +241,8 @@ public class LevelDirector : MonoBehaviour
 
         if (zombies) zombies.ResetForCheckpoint(snapshot?.clearedWaves);
         CheckpointSystem.RestorePlayer();
+        // Si la barricada se restauró, los zombies nuevos vuelven a atacarla a ella.
+        if (zombies && Object_Hitbox.BarricadeStanding) zombies.ResetBarricadeTargets();
 
         // El mundo no se reinicia (puertas, generadores, llaves), así que el objetivo nunca retrocede.
         int from = Mathf.Max(CurrentStep, snapshot != null ? snapshot.objectiveStep : 0);
