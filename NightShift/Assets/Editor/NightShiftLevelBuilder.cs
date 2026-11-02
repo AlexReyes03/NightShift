@@ -109,8 +109,9 @@ public static class NightShiftLevelBuilder
         var list = new List<M>
         {
             // Tras las oleadas: llaves del auto dentro de la tienda de enfrente, escopeta junto a ellas (GDD: escopeta al final del nivel 1)
-            new M("Marker_Keys", -6.2f, 16.2f), new M("Marker_Weapon_Escopeta", 7.3f, 16.2f),
-            new M("Marker_Exit", 19.7f, 1f),
+            new M("Marker_Keys", -3.6f, 16.4f), new M("Marker_Weapon_Escopeta", 7.3f, 16.2f),
+            new M("Marker_Exit", -12.3f, -0.8f), // junto a la camioneta (el auto de escape)
+           
             new M("Marker_Checkpoint_1", 0f, -1f), new M("Marker_Checkpoint_2", 0f, 12f),
             new M("Marker_Ammo_Pistola_1", -5.6f, -1.3f), new M("Marker_Ammo_Pistola_2", 5.6f, -1.3f),
             new M("Marker_Medkit_1", -10f, -3f), new M("Marker_Armor_1", 10f, -3f),

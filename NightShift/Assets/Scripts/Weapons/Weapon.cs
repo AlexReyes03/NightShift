@@ -69,8 +69,7 @@ public class Weapon : MonoBehaviour
         for (int i = 0; i < data.pellets; i++)
         {
             Vector3 dir = SpreadDirection(aim, data.spreadAngle);
-            if (!Physics.Raycast(aim.position, dir, out RaycastHit hit, data.range, hitMask, QueryTriggerInteraction.Ignore))
-                continue;
+            if (!FindTarget(aim.position, dir, out RaycastHit hit)) continue;
 
             var result = HitResolver.Apply(hit.collider, hit.point, hit.normal, data.damage, impacts, canHeadshot: true);
             hitEnemy |= result.hitEnemy;
@@ -84,6 +83,26 @@ public class Weapon : MonoBehaviour
 
         GameEvents.RaiseShotFired(data.type);
         if (hitEnemy) GameEvents.RaiseShotHit(headshot);
+    }
+
+    static readonly RaycastHit[] hitBuffer = new RaycastHit[16];
+
+    // Primer impacto válido del rayo. Se ignoran el propio jugador y la barricada del Nivel 1:
+    // su collider grande sirve para recibir los golpes de los zombies, pero el jugador dispara por encima de ella.
+    bool FindTarget(Vector3 origin, Vector3 dir, out RaycastHit best)
+    {
+        best = default;
+        int n = Physics.RaycastNonAlloc(origin, dir, hitBuffer, data.range, hitMask, QueryTriggerInteraction.Ignore);
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            var h = hitBuffer[i];
+            if (h.distance >= bestDist) continue;
+            if (h.collider.GetComponentInParent<Object_Hitbox>()) continue;
+            if (h.collider.GetComponentInParent<FPS_PlayerController>()) continue;
+            best = h; bestDist = h.distance;
+        }
+        return bestDist < float.MaxValue;
     }
 
     // Dirección dentro de un cono de "angle" grados alrededor del centro de la mira.

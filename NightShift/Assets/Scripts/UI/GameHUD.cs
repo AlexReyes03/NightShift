@@ -330,7 +330,7 @@ public class GameHUD : MonoBehaviour
     void BuildTop(RectTransform root)
     {
         var boss = UIFactory.CreateRect("Jefe", root);
-        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(760f, 70f));
+        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(760f, 70f));
         bossGroup = boss.gameObject;
         bossText = UIFactory.CreateText("Nombre", boss, "PACIENTE CERO", titleFont, 34f, white, TextAlignmentOptions.Center);
         UIFactory.Place(bossText.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(760f, 38f));
