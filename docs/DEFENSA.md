@@ -56,10 +56,9 @@ Diferencias que siguen contra la v1.2. Si preguntan por estos puntos, di lo que 
 
 | Tema | GDD v1.2 | Código |
 |---|---|---|
-| Detección de zombies | §20: en los Niveles 2 y 3 persiguen si el jugador entra al radio de 15 m o los daña | Los zombies de oleada reciben al jugador como `target` y `ForcedOnPlayer` los manda por él desde que aparecen, a cualquier distancia. El radio se usa en `UpdateSearch` y en un zombie sin `target`. |
 | Daño a la cabeza | ×2 | ×2 exacto, pero el prefab trae `multiplier` 1.5 y `HitResolver.Apply` lo compensa. |
 | Daño por dificultad | §19: daño de enemigos | Zombies, jefe y charcos de ácido lo aplican. Los barriles usan daño fijo. |
-| Momento del golpe | §20: 0.8 s, cuando la mano conecta | El comentario de `ZombieAnimatorSetup` indica que la mano conecta a 0.9 s del clip. Es una aproximación y no se ha revisado a mano. |
+| Momento del golpe | §20: 0.8 s, cuando la mano conecta | `hitDelay` = 0.8 s, ajustado a ojo al golpe del clip; no se ha revisado cuadro por cuadro. |
 | Armas y enemigos | Tablas §5 y §12 | Los valores coinciden con el código. |
 
 ### Limitaciones conocidas
