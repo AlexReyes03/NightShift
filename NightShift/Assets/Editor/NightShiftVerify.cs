@@ -117,6 +117,26 @@ public static class NightShiftVerify
         Debug.Log("[Reach] mapa guardado");
     }
 
+    // Captura de cada arma en mano, vista desde la cámara del jugador con el FOV del juego (16:9).
+    // Batch: -executeMethod NightShiftVerify.ViewmodelShots -screenshotDir <carpeta>
+    public static void ViewmodelShots()
+    {
+        string dir = GetArg("-screenshotDir") ?? Path.GetTempPath();
+        EditorSceneManager.OpenScene("Assets/Scenes/Nivel_Game.unity", OpenSceneMode.Single);
+        var cam = Camera.main;
+        var pc = Object.FindFirstObjectByType<FPS_PlayerController>();
+        cam.fieldOfView = Camera.HorizontalToVerticalFieldOfView(pc ? pc.fieldOfView : 90f, 16f / 9f);
+        foreach (var r in cam.GetComponentsInChildren<Renderer>(true))
+            if (r.name.Contains("Esfera") || (r.transform.parent && r.transform.parent.name.Contains("Esfera"))) r.enabled = false;
+        foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None)) c.enabled = false;
+        var weapons = cam.GetComponentsInChildren<Weapon>(true);
+        foreach (var w in weapons)
+        {
+            foreach (var o in weapons) o.gameObject.SetActive(o == w);
+            Capture(cam, Path.Combine(dir, "vm_" + w.name + ".png"));
+        }
+    }
+
     static void ConfigureStandalone()
     {
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX &&

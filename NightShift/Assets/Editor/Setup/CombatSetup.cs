@@ -24,9 +24,10 @@ public static class CombatSetup
 
     // Dónde queda la boca del cañón, en coordenadas de la cámara (x derecha, y arriba, z adelante).
     // Abajo a la derecha de la vista, con el cañón paralelo a la mirada.
-    static readonly Vector3 ShotgunMuzzle = new Vector3(0.17f, -0.16f, 0.78f);
-    static readonly Vector3 RifleMuzzle = new Vector3(0.16f, -0.15f, 0.74f);
-    static readonly Vector3 PistolMuzzle = new Vector3(0.20f, -0.17f, 0.50f);   // solo si no hay revólver en la escena
+    static readonly Vector3 ShotgunMuzzle = new Vector3(0.17f, -0.14f, 0.88f);
+    static readonly Vector3 RifleMuzzle = new Vector3(0.18f, -0.13f, 1.05f);
+    static readonly Vector3 PistolMuzzle = new Vector3(0.20f, -0.17f, 0.50f);
+    static readonly Vector3 RevolverMuzzleTarget = new Vector3(0.15f, -0.11f, 0.62f);   // solo si no hay revólver en la escena
 
     public static void Apply(Scene scene, bool isMenu)
     {
@@ -42,6 +43,14 @@ public static class CombatSetup
         cam.fieldOfView = Camera.HorizontalToVerticalFieldOfView(90f, 16f / 9f);
         var recoil = GetOrAdd<CameraRecoil>(camT.gameObject);
         SetupController(player, camT, recoil);
+
+        // Luz tenue de corto alcance en la cámara: ilumina el arma en mano en escenarios oscuros.
+        var vmLight = camT.Find("Luz_Arma");
+        if (!vmLight) { vmLight = new GameObject("Luz_Arma").transform; vmLight.SetParent(camT, false); }
+        vmLight.localPosition = new Vector3(0.05f, 0.25f, 0.15f);
+        var vl = GetOrAdd<Light>(vmLight.gameObject);
+        vl.type = LightType.Point; vl.range = 1.4f; vl.intensity = 2.2f;
+        vl.color = new Color(1f, 0.92f, 0.82f); vl.shadows = LightShadows.None;
 
         // --- 2. Pistola (revólver en mano) ---
         var revolver = camT.GetComponentsInChildren<Revolver_Controller>(true).FirstOrDefault();
@@ -126,6 +135,12 @@ public static class CombatSetup
         if (line) line.enabled = false;
         if (revolver.hitDot) revolver.hitDot.gameObject.SetActive(false);
         PrepareViewmodel(go);
+
+        // Posición en pantalla para el FOV del GDD (90° horizontal ≈ 59° vertical): el cañón queda a la derecha
+        // y un poco abajo de la mira, con la empuñadura visible. Se recalcula cada vez (idempotente).
+        Transform muzzleT = revolver.muzzleTransform ? revolver.muzzleTransform : go.transform;
+        Vector3 muzzleInCam = camT.InverseTransformPoint(muzzleT.position);
+        go.transform.localPosition += RevolverMuzzleTarget - muzzleInCam;
 
         var vm = GetOrAdd<WeaponViewmodel>(go);
         vm.animator = revolver.revolver_Mesh;
