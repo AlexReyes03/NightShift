@@ -265,6 +265,7 @@ public class Zombie_Controller : MonoBehaviour
     void UpdateChase(float dist)
     {
         if (!PlayerAlive) { GiveUp(); return; }
+        if (HasBarricadeGoal) { SetState(State.Idle); return; } // regresa a golpear la barricada
 
         if (dist <= stats.attackRange)
         {
@@ -426,6 +427,9 @@ public class Zombie_Controller : MonoBehaviour
     bool WantsPlayer(float dist)
     {
         if (!PlayerAlive) return false;
+        // Nivel 1 (GDD §6 y §10): mientras la barricada siga en pie, su objetivo es la barricada, no el jugador.
+        // Así el jugador puede defenderla desde atrás; cuando cae, todos van por él (ForcedOnPlayer).
+        if (HasBarricadeGoal) return false;
         if (ForcedOnPlayer) return true;
         // Lo detecta si está dentro del radio Y hay un camino completo por el NavMesh hasta él
         // (en el Nivel 1, si el jugador está detrás de la barricada no hay camino y siguen golpeándola).

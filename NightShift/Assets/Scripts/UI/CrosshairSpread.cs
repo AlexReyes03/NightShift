@@ -36,13 +36,37 @@ public class CrosshairSpread : MonoBehaviour
         parts = list.ToArray(); basePos = bases.ToArray(); dirs = ds.ToArray();
     }
 
-    void OnEnable() => GameEvents.ShotFired += OnShot;
-    void OnDisable() => GameEvents.ShotFired -= OnShot;
+    void OnEnable()
+    {
+        GameEvents.ShotFired += OnShot;
+        GameEvents.PlayerDied += Hide;
+        GameEvents.GameEnded += OnGameEnded;
+    }
+
+    void OnDisable()
+    {
+        GameEvents.ShotFired -= OnShot;
+        GameEvents.PlayerDied -= Hide;
+        GameEvents.GameEnded -= OnGameEnded;
+    }
+
+    // En las pantallas de derrota y victoria la mira no debe verse encima de los botones.
+    void OnGameEnded(bool victory) { levelEnded = true; Hide(); }
+    void Hide() => SetVisible(false);
+
+    bool hidden, levelEnded;
+    void SetVisible(bool on)
+    {
+        hidden = !on;
+        foreach (var g in GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.enabled = on;
+    }
 
     void OnShot(WeaponType w) => shotSpread = Mathf.Min(maxSpread, shotSpread + shotKick * (w == WeaponType.Escopeta ? 1.6f : 1f));
 
     void Update()
     {
+        // Reintento desde checkpoint: el jugador revive y la mira vuelve.
+        if (hidden && !levelEnded && PlayerHealth.Instance && !PlayerHealth.Instance.IsDead) SetVisible(true);
         if (!player) player = FindFirstObjectByType<FPS_PlayerController>();
         float move = player && player.IsSprinting ? sprintSpread : player && player.IsMoving ? walkSpread : 0f;
         if (player && player.IsAiming) move *= 0.3f; // apuntando con el rifle la retícula se cierra
