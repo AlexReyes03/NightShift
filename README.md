@@ -1,103 +1,113 @@
-# NightShift
+# Night Shift · Turno de Noche
 
-Proyecto integrador de Videojuegos (UTEZ). Juego de supervivencia contra zombies **en primera persona** para PC, hecho en Unity por **NightShift Studio**.
+Proyecto integrador de Videojuegos (UTEZ). Shooter en primera persona de zombies para PC, hecho en Unity por **NightShift Studio**.
 
-> El juego empezó como un proyecto de realidad virtual (Meta Quest) y se convirtió a primera persona con teclado y ratón. Ya no se necesita visor.
+Marco Reyes, guardia del turno de noche, sobrevive a un brote zombie en Valle Gris guiado por radio por la Dra. Elena Sosa:
+
+| Escena | Contenido |
+|---|---|
+| **Tutorial** (`Nivel_Start`) | Cuarto de seguridad: disparar 6 veces al *Target* y luego a la puerta de SALIDA. |
+| **Nivel 1 · Calle Valle Gris** (`Nivel_Game`) | 2 oleadas defendiendo la barricada, resistencia de 2 min hasta el helicóptero, llaves del auto (con la escopeta al lado) y escape en el auto. |
+| **Nivel 2 · Distrito Central** (`Nivel_2`) | Rifle de asalto al inicio. Activar 3 generadores (cada uno atrae una oleada), conseguir la tarjeta roja, abrir la reja y cruzar el puente. |
+| **Nivel 3 · Laboratorio Helix** (`Nivel_3`) | 2 oleadas con tanques y el jefe final **Paciente Cero** (3 fases, barriles explosivos, pilares y charcos de ácido). |
+
+Incluye menú principal (Continuar / Nueva partida con dificultad / Opciones / Créditos / Salir), pausa, checkpoints, guardado en JSON, HUD dinámico, música por contexto y pantallas de derrota y victoria. El documento de diseño es el GDD v1.1; la documentación técnica está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** y la guía para la defensa individual en **[docs/DEFENSA.md](docs/DEFENSA.md)**.
 
 ## Equipo — NightShift Studio
 
-Alejandro Reyes · Martín Landa · Jafet Bahena · Daniela Carrate · Loreley Carrillo · Miguel Sanchez
+Reyes Vargas Isael Alejandro · Sánchez Pérez Miguel Ángel · Carrillo Juárez Loreley · Joaquín Landa Martín Antonio · Bahena González Jafet · Carrate Bahena Daniela
 
 ## Requisitos
 
 | Herramienta | Versión |
 |---|---|
-| **Unity Editor** | **6000.0.77f1** (Unity 6) — usar exactamente esta versión, indicada por el profesor |
-| Módulos de Unity Hub | Mac Build Support y/o Windows Build Support (según la plataforma a compilar) |
-| Plataforma | PC (macOS / Windows), teclado y ratón |
-| IDE | Visual Studio, VS Code o JetBrains Rider |
+| **Unity Editor** | **6000.0.77f1** exactamente (la indicó el profesor). Otra versión reescribe cientos de archivos. |
+| Módulos de Unity Hub | Mac Build Support y/o Windows Build Support |
+| macOS con Apple Silicon | **Rosetta 2** instalado (`softwareupdate --install-rosetta`); Unity 6000.0 lo necesita |
+| Plataforma del juego | PC (Windows / macOS), teclado y ratón |
 
-> ⚠️ Abrir el proyecto con otra versión de Unity puede modificar cientos de archivos y generar conflictos para todo el equipo.
-
-## Cómo empezar
+## Abrir y jugar
 
 ```bash
-git clone git@github.com:AlexReyes03/NightShift.git
+git clone https://github.com/AlexReyes03/NightShift.git
+cd NightShift && git checkout dev-mejoras
 ```
 
-1. En **Unity Hub → Add → Add project from disk**, seleccionar la carpeta `NightShift/`.
-2. Abrir con la versión **6000.0.77f1**. La primera vez tarda varios minutos porque Unity regenera la carpeta `Library/` (no está en el repositorio a propósito).
-3. Abrir la escena `Assets/Scenes/Nivel_Title.unity` y presionar Play.
+1. Unity Hub → **Add → Add project from disk** → carpeta `NightShift/`. Abrir con **6000.0.77f1** (la primera vez tarda porque regenera `Library/`).
+2. Abrir `Assets/Scenes/Nivel_Title.unity` y presionar **Play**.
 
 ## Controles
 
 | Acción | Tecla |
 |---|---|
 | Moverse | **WASD** o flechas |
-| Mirar | Ratón |
-| Disparar | Clic izquierdo |
-| Correr | **Shift** |
+| Mirar | Ratón (sensibilidad e invertir Y en Opciones) |
+| Disparar | Clic izquierdo (mantener con el rifle) |
+| Apuntar (zoom) | Clic derecho, solo con el rifle |
+| Recargar | **R** (también al disparar con el cargador vacío) |
+| Cambiar de arma | **1 / 2 / 3** o rueda del ratón |
+| Golpe con la culata | **V** |
+| Correr | **Shift** (solo hacia adelante) |
 | Saltar | **Espacio** |
+| Interactuar | **E** (generadores, puertas, tarjeta, llaves, armas) |
 | Pausa | **Esc** |
+
+## Builds
+
+Los ejecutables **no están en git** (`Builds/` está en `.gitignore`). Se compilan para el target activo con *NightShift → Build Player (PC)*. Las builds actuales están en:
+
+- macOS: `NightShift/Builds/NightShift.app`
+- Windows: `NightShift/Builds/NightShift_Windows.zip`
+
+## Ramas
+
+| Rama | Contenido |
+|---|---|
+| `main` | Versión original (un solo nivel, convertida de VR a primera persona). |
+| `dev-mejoras` | **Esta versión**: 3 niveles + tutorial + jefe. Integra las ramas de área. |
+| `mejoras/*` | Una rama por área: `combate`, `jugador-ia`, `flujo-hud`, `audio`, `jefe`. Se integraron en `dev-mejoras`. |
 
 ## Estructura del repositorio
 
 ```
 .
-├── README.md                 ← este archivo
+├── README.md
 ├── docs/
-│   ├── ARQUITECTURA.md       ← documentación técnica del juego
-│   └── branding/             ← logo de NightShift Studio en vector (.svg)
-├── .gitignore
-└── NightShift/               ← proyecto de Unity
+│   ├── ARQUITECTURA.md       documentación técnica (escenas, sistemas, eventos, herramientas)
+│   ├── DEFENSA.md            guía para la defensa individual
+│   └── branding/             logo de NightShift Studio (.svg)
+└── NightShift/               proyecto de Unity
     ├── Assets/
-    │   ├── Scenes/           Nivel_Title (inicio), Nivel_Start (menú/tutorial) y Nivel_Game (partida)
-    │   ├── Scripts/          Código C# del juego
-    │   ├── Editor/           Herramientas de editor (conversión a primera persona, constructor de UI)
-    │   ├── Prefabs/          Zombie_0…Zombie_10, Canvas_Vida (barra de vida)
-    │   ├── Animations/       Revolver, Zombie, Sphere_Start, flechas del menú, Cinemachine
-    │   ├── Audio/            Radio del helicóptero, disparo, zombies, ambiente
-    │   ├── Models/           Assets de Synty (PolygonApocalypse, PolygonZombies, PolygonParticleFX) y esfera
-    │   ├── Img/Logo/         Logo de NightShift Studio (PNG, con y sin halo)
-    │   ├── Fonts/            TurnoDeNoche/ (Bebas Neue, Barlow Condensed) y NightShiftStudio/ (logo)
-    │   └── Materials/
-    ├── Packages/manifest.json
+    │   ├── Scenes/           Nivel_Title, Nivel_Start, Nivel_Game, Nivel_2, Nivel_3
+    │   ├── Scripts/          código del juego (Core, Player, Weapons, Flow, UI, Audio, Boss, Hazards, ...)
+    │   ├── Editor/           herramientas del menú NightShift (niveles, conversión, UI, verificación)
+    │   ├── Prefabs/          Player_FPS, Zombie_0…10, Canvas_Vida
+    │   ├── Audio/            audio original + CC0/ (efectos Kenney/OpenGameArt y música del equipo)
+    │   ├── Models/           Synty POLYGON Apocalypse, Zombies y Particle FX
+    │   ├── Fonts/            TurnoDeNoche/ (UI) y NightShiftStudio/ (logo)
+    │   └── Img/              logo, ícono y fondo del menú
+    ├── Packages/
     └── ProjectSettings/
 ```
 
-Qué **no** se sube (ver `.gitignore`): `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, archivos `.csproj`/`.sln` (Unity los regenera), la carpeta `Recordings/` y archivos comprimidos (`.rar`, `.zip`).
+No se suben: `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, `Builds/`, `Recordings/`, `.csproj`/`.sln`.
 
-## Resumen del juego
+## Créditos y licencias
 
-1. **Menú principal (`Nivel_Title`)**: Nueva partida, Opciones (sensibilidad, eje Y, volumen, pantalla completa, calidad), Créditos y Salir. Abajo a la derecha, el logo de NightShift Studio.
-2. **Menú / tutorial (`Nivel_Start`)**: el jugador dispara al objetivo **Ready** 6 veces; aparece el objetivo **Start**, y al dispararle se reproduce la transición de la esfera y se carga la partida.
-3. **Partida (`Nivel_Game`)**: los zombies aparecen y atacan la **barricada**. El jugador debe defenderla durante **2 minutos** (`matchDuration` = 120 s en la escena) hasta que llegue el helicóptero de extracción.
-   - **Victoria**: se acaba el tiempo → radio de éxito, todos los zombies mueren, se regresa al menú.
-   - **Derrota**: la barricada llega a 0 de vida → radio de fallo, los zombies van hacia el jugador, se regresa al menú.
-
-En cualquier momento, **Esc** abre el menú de pausa (Reanudar / Menú principal / Salir).
-
-La explicación completa de escenas, scripts y cómo se conectan está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)**.
-
-## Créditos de assets
-
-| Asset | Ubicación | Licencia |
+| Recurso | Ubicación | Licencia |
 |---|---|---|
-| Logo de NightShift Studio | `Assets/Img/Logo/NightShiftStudio_Logo.png` (+ `_SinHalo`), fuentes en `docs/branding/*.svg` | Propio del equipo |
-| Fuentes Bebas Neue y Barlow Condensed (UI del juego) | `Assets/Fonts/TurnoDeNoche/` | SIL Open Font License (OFL) |
-| Fuente Creepster (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | SIL Open Font License (OFL) |
-| Fuente Irish Grover | `Assets/Fonts/NightShiftStudio/` | Apache 2.0 |
-| Polygon Apocalypse / Zombies / Particle FX | `Assets/Models/` | Synty Studios |
+| POLYGON Apocalypse, POLYGON Zombies, POLYGON Particle FX | `Assets/Models/` | Synty Studios (licencia de uso de Synty) |
+| Bebas Neue, Barlow Condensed (UI) | `Assets/Fonts/TurnoDeNoche/` | SIL Open Font License (OFL) |
+| Creepster (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | OFL |
+| Irish Grover (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | Apache 2.0 |
+| Efectos de sonido | `Assets/Audio/CC0/` | CC0 — Kenney.nl y OpenGameArt; detalle por archivo en `Assets/Audio/CC0/LICENSES.md` |
+| Música (menú, exploración, combate, jefe en 3 capas, victoria, derrota) | `Assets/Audio/CC0/Musica/` | Generada por el equipo (`Herramientas~/gen_music.py`), publicada como CC0 |
+| Logo de NightShift Studio | `Assets/Img/Logo/`, `docs/branding/` | Propio del equipo |
 
 ## Flujo de trabajo del equipo
 
-- **No trabajar directo en `main`.** Crear una rama por tarea:
-  ```bash
-  git checkout main && git pull
-  git checkout -b feature/nombre-de-la-tarea
-  ```
-- Subir la rama y abrir un **Pull Request** hacia `main`.
-- **Escenas (`.unity`) y prefabs**: son muy difíciles de fusionar. Avisen al equipo antes de editar una escena y eviten que dos personas modifiquen la misma escena al mismo tiempo. Para trabajo independiente, usen prefabs o una escena de prueba propia.
-- Siempre hacer commit de los archivos `.meta` junto con su asset.
-- No subir archivos de más de 100 MB (GitHub los rechaza).
-- Los scripts están en **UTF-8**; guárdenlos siempre con esa codificación.
+- No trabajar directo en `main` ni en `dev-mejoras`: una rama por tarea o área y Pull Request hacia `dev-mejoras`.
+- **Escenas y prefabs** casi no se pueden fusionar. Las escenas se regeneran con las herramientas del menú **NightShift** (orden en `docs/ARQUITECTURA.md`); avisen antes de tocar una escena a mano y no la editen dos personas a la vez.
+- Commit de cada `.meta` junto con su asset. Nada mayor a 100 MB.
+- Scripts en **UTF-8**, comentarios en español. Regla del GDD: nadie integra código que no pueda explicar.
+- Antes de entregar una build: *Verify Project*, *Check Reachability* y la prueba automática `-nightshiftFull`.
