@@ -66,9 +66,10 @@ Diferencias que siguen contra la v1.2. Si preguntan por estos puntos, di lo que 
 Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 
 - **Windows:** el `.exe` compiló, pero no se ha ejecutado en Windows. Las corridas automáticas fueron en macOS.
-- **Rendimiento:** no hay medición de FPS con Profiler. La meta de 60 FPS del GDD sigue sin medirse.
+- **Rendimiento:** se midió con `NightShift_PerfTest` (contador propio, sin VSync, 1920×1080, calidad Ultra, 20 zombies) en una Mac con M5 Pro: Nivel 1, 489 FPS de promedio y 346 en el 1 % más bajo; Nivel 2, 173 y 84; Nivel 3, 270 y 167. Es un equipo potente, no una PC de gama media, así que la meta de 60 FPS en Windows sigue sin comprobarse, y tampoco se usó el Profiler de Unity. También se activó Prebake Collision Meshes.
 - **Jugadores:** no hay prueba externa con jugadores, así que el balance de munición y dificultad no está validado con personas.
-- **Duraciones:** las duraciones de nivel del GDD no se han cronometrado en una partida humana. El tiempo que reporta la prueba no sirve, porque va acelerada.
+- **Duraciones:** falta cronometrar una partida humana. Una corrida automática a velocidad normal tardó 2:44 en el Nivel 1, 1:59 en el Nivel 2 y 1:07 en el Nivel 3, pero mata a los zombies al instante: es un tiempo mínimo, no la duración real ni lo que promete el GDD.
+- **Colisiones decorativas:** troncos y postes ya tienen collider (`LevelColliderSetup`); el filtro anterior buscaba "tree" y también descartaba lo que dice "street". Los alambres y cables siguen sin collider por decisión: son decorativos y bloquearlos podría cerrar rutas.
 - **Animator y combate manual:** no se revisaron de punta a punta a mano.
 
 **Qué no cubre la prueba completa:** camina con colisiones reales, pero no apunta. Mata zombies y baja la vida del jefe llamando a sus métodos directamente, mantiene vivo al jugador, acelera las oleadas ×4, se salta los disparos del tutorial y llama a los métodos de los menús en lugar de pulsar botones. Por eso no prueba la puntería ni la sensación de juego.

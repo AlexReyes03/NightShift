@@ -112,6 +112,7 @@ public class EndGameController : MonoBehaviour
     void Freeze(bool frozen)
     {
         Time.timeScale = frozen ? 0f : 1f;
+        AudioListener.pause = frozen; // silencia el mundo; la música y los botones ignoran esta pausa
         FPS_PlayerController.InputEnabled = !frozen;
         FPS_PlayerController.LockCursor(!frozen);
         AllowPause(!frozen);

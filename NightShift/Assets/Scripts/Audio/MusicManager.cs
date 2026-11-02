@@ -221,7 +221,7 @@ public class MusicManager : MonoBehaviour
     // Mueve el volumen de cada fuente hacia su objetivo (crossfade lineal).
     void UpdateVolumes()
     {
-        float mix = musicVolume * GameSettings.MusicVolume * (AudioListener.pause ? pausedVolumeFactor : 1f);
+        float mix = musicVolume * GameSettings.MusicVolume * (AudioListener.pause && !gameEnded ? pausedVolumeFactor : 1f);
         float step = (crossfadeTime > 0f ? 1f / crossfadeTime : 100f) * musicVolume * Time.unscaledDeltaTime;
 
         bool bossActive = Current == MusicContext.Jefe;
@@ -273,7 +273,7 @@ public class MusicManager : MonoBehaviour
         next.volume = 0f;
         if (clip != null) next.Play();
         // Los stings de victoria/derrota entran de golpe, sin esperar el crossfade.
-        if (!loop) next.volume = musicVolume;
+        if (!loop) next.volume = musicVolume * GameSettings.MusicVolume;
     }
 
     AudioClip ClipFor(MusicContext c)

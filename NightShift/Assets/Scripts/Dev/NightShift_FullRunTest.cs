@@ -13,6 +13,7 @@ using UnityEngine.SceneManagement;
 public class NightShift_FullRunTest : MonoBehaviour
 {
     string outDir;
+    float speedUp = 4f;   // con -nightshiftRealtime corre a velocidad normal para cronometrar los niveles
     int errors, shot;
     readonly System.Text.StringBuilder report = new System.Text.StringBuilder();
 
@@ -24,7 +25,9 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (i < 0) return;
         var go = new GameObject("NightShift_FullRunTest");
         DontDestroyOnLoad(go);
-        go.AddComponent<NightShift_FullRunTest>().outDir = i + 1 < args.Length ? args[i + 1] : Application.persistentDataPath;
+        var test = go.AddComponent<NightShift_FullRunTest>();
+        test.outDir = i + 1 < args.Length ? args[i + 1] : Application.persistentDataPath;
+        if (System.Array.IndexOf(args, "-nightshiftRealtime") >= 0) test.speedUp = 1f;
     }
 
     void Awake() => Application.logMessageReceived += OnLog;
@@ -100,7 +103,7 @@ public class NightShift_FullRunTest : MonoBehaviour
 
         float timeout = Time.realtimeSinceStartup + 500f;
         int lastStep = -1;
-        Time.timeScale = 4f; // acelera oleadas y temporizadores
+        Time.timeScale = speedUp; // acelera oleadas y temporizadores
         while (!director.Completed && Time.realtimeSinceStartup < timeout)
         {
             KeepPlayerAlive();
@@ -111,7 +114,7 @@ public class NightShift_FullRunTest : MonoBehaviour
                 yield return new WaitForSecondsRealtime(0.6f);
                 yield return Shot($"{scene}_paso{lastStep}_{director.steps[lastStep].kind}");
                 Log($"{scene} paso {lastStep}: {director.steps[lastStep].kind} — \"{director.ObjectiveText}\"");
-                Time.timeScale = 4f;
+                Time.timeScale = speedUp;
             }
             yield return DriveStep(director.steps[director.CurrentStep]);
             yield return null;
@@ -225,7 +228,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         while (wm.IsReloading && Time.realtimeSinceStartup < limit) yield return null;
         if (w.Magazine != before || w.Reserve >= reserve) Log($"FALLA: {type} no recargó (cargador {w.Magazine}, reserva {w.Reserve})");
         Log($"Arma {type}: disparo y recarga correctos ({w.Magazine}/{w.Reserve})");
-        Time.timeScale = 4f;
+        Time.timeScale = speedUp;
     }
 
     // Morir contra el jefe y reintentar: debe volver dormido, sin barra, y despertar otra vez.
@@ -430,7 +433,7 @@ public class NightShift_FullRunTest : MonoBehaviour
             yield return Shot("atorado_" + label.Replace(' ', '_'));
             Teleport(target);
         }
-        if (!levelDone) Time.timeScale = 4f;
+        if (!levelDone) Time.timeScale = speedUp;
     }
 
     void CheckGateBlocks()

@@ -221,6 +221,7 @@ public static class NightShiftFPSConverter
         AudioSetup.Apply(scene, isMenu);
         BossSetup.Apply(scene, isMenu);
         ZombieAnimatorSetup.Apply();
+        LevelColliderSetup.Apply(scene);
 
         // En VR se jugaba con un revólver en cada mano; en PC hay uno solo.
         // Para mantener la potencia de fuego parecida, el arma en mano dispara más rápido.

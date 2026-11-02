@@ -224,6 +224,8 @@ Solo se activan con un argumento de línea de comandos; en un juego normal no ha
 |---|---|---|---|
 | `-nightshiftSmoke <carpeta>` | `NightShift_SmokeTest` | Título → tutorial (6 disparos a Ready + Start) → Nivel 1 (dispara a zombies) → pausa | capturas + `smoke_report.txt` |
 | `-nightshiftFull <carpeta>` | `NightShift_FullRunTest` | Título → tutorial (sin los disparos) → Nivel 1 (incluye morir y reintentar desde checkpoint) → Nivel 2 → Nivel 3 con jefe y reintento contra él → victoria final → menú | capturas + `full_report.txt` |
+| `-nightshiftFull <carpeta> -nightshiftRealtime` | `NightShift_FullRunTest` | La misma prueba a velocidad normal, para obtener un tiempo mínimo por nivel | Tiempos en el log |
+| `-nightshiftPerf <carpeta>` | `NightShift_PerfTest` | Mide FPS en los 3 niveles con todas las oleadas, sin VSync | `perf_report.txt` |
 
 Ambas cuentan los `Error`/`Exception` del log y cierran con código 0 si no hubo ninguno. Empiezan con `Menu_Title.Play()`, que llama `SaveSystem.NewGame`: **borran el guardado** de esa máquina.
 
@@ -296,6 +298,6 @@ Objetos vacíos bajo una raíz de marcadores en cada nivel. Los coloca `NightShi
 - `GameEvents` solo se limpia al entrar a Play; cada suscriptor debe desuscribirse en `OnDisable`/`OnDestroy`.
 - El multiplicador de daño de dificultad se aplica a los zombies, al jefe y al ácido; los barriles usan su daño fijo.
 - Al reintentar, la vida del jugador vuelve a 100 (`CheckpointSystem.RestorePlayer`), no al valor guardado en el `Snapshot`.
-- **Sin comprobar todavía**: el `.exe` de Windows compiló pero no se ha ejecutado en Windows; no hay medición de FPS con Profiler; no hay prueba externa con jugadores; las duraciones de nivel del GDD no se han cronometrado en partida humana; el Animator y el combate manual no se revisaron de punta a punta a mano.
+- **Sin comprobar todavía**: el `.exe` de Windows compiló pero no se ha ejecutado en Windows; los FPS solo se han medido en una Mac con M5 Pro y sin Profiler (ver DEFENSA); no hay prueba externa con jugadores; las duraciones de nivel del GDD no se han cronometrado en partida humana; el Animator y el combate manual no se revisaron de punta a punta a mano.
 - `FPS_Weapon`, `Revolver_Controller.shotCooldown/laser`, `Zombies_Manager.txt_Time/txt_Message_1` son restos de la versión original que siguen referenciados por el conversor o la prueba corta.
 - Scripts en UTF-8 (sin BOM, salvo `Zombie_Controller`).
