@@ -2,6 +2,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 // Prueba automática del juego completo. Solo se activa con:  -nightshiftFull <carpeta>
@@ -97,7 +98,7 @@ public class NightShift_FullRunTest : MonoBehaviour
 
         if (testDefeat) yield return TestDefeatAndRetry();
 
-        float timeout = Time.realtimeSinceStartup + 150f;
+        float timeout = Time.realtimeSinceStartup + 500f;
         int lastStep = -1;
         Time.timeScale = 4f; // acelera oleadas y temporizadores
         while (!director.Completed && Time.realtimeSinceStartup < timeout)
@@ -161,7 +162,14 @@ public class NightShift_FullRunTest : MonoBehaviour
                 var item = FindInteractable(step.eventId);
                 if (item)
                 {
-                    Teleport(item.transform.position - item.transform.forward * 1.2f);
+                    if (item is Door closed)
+                    {
+                        yield return WalkTo(closed.transform.position + Vector3.right * 3f, "Reja");
+                        // Parado frente a la reja cerrada no debe existir camino a la salida: se tiene que usar la tarjeta.
+                        yield return new WaitForSeconds(1f);
+                        CheckGateBlocks();
+                    }
+                    else yield return WalkTo(item.transform.position, item.GetType().Name);
                     yield return new WaitForSeconds(0.3f);
                     item.Interact(FindFirstObjectByType<PlayerInteractor>());
                     Log($"Interact: {item.GetType().Name} ({step.eventId})");
@@ -179,7 +187,7 @@ public class NightShift_FullRunTest : MonoBehaviour
                 var exit = FindFirstObjectByType<ExitZone>();
                 if (exit)
                 {
-                    Teleport(exit.transform.position);
+                    yield return WalkTo(exit.transform.position, "Salida");
                     yield return new WaitForSecondsRealtime(0.5f);
                     var hpT = PlayerHealth.Instance ? PlayerHealth.Instance.transform : null;
                     var ctrl = FindFirstObjectByType<FPS_PlayerController>();
@@ -245,7 +253,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (boss.IsActive && !bossRetryTested) { yield return TestBossRetry(boss); yield break; }
         if (!boss.IsActive)
         {
-            Teleport(boss.transform.position - boss.transform.forward * 8f);
+            yield return WalkTo(boss.transform.position - boss.transform.forward * 8f, "Arena del jefe");
             yield return new WaitForSeconds(0.5f);
             boss.Activate();
             Time.timeScale = 1f;
@@ -292,6 +300,150 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (id.StartsWith("arma_")) return all.OfType<WeaponPickup>().FirstOrDefault(w => id == "arma_" + w.type.ToString().ToLowerInvariant());
         if (id.Contains("puerta")) return all.OfType<Door>().FirstOrDefault(d => !d.IsOpen);
         return null;
+    }
+
+    // Camina con el CharacterController real (colisiones de verdad), recalculando el camino del NavMesh
+    // como lo haría un jugador. Si se atora, rodea hacia los lados; si aun así no llega, es falla
+    // y se anota qué objeto lo bloqueó. Solo entonces se teletransporta para seguir con la prueba.
+    IEnumerator WalkTo(Vector3 target, string label, float arrive = 2.5f)
+    {
+        var hp = PlayerHealth.Instance;
+        var cc = hp ? hp.GetComponent<CharacterController>() : null;
+        if (!cc) { Teleport(target); yield break; }
+
+        Time.timeScale = 1f;
+        const float speed = 7f;   // velocidad de correr del jugador
+        Vector3 start = hp.transform.position;
+        float limit = Time.realtimeSinceStartup + 120f, bestLeft = float.MaxValue, lastProgress = Time.realtimeSinceStartup, stuck = 0f, totalStuck = 0f, sidestep = 0f;
+        int side = 1;
+        var path = new NavMeshPath();
+        var blockers = new System.Collections.Generic.HashSet<string>();
+        Vector3 goal = target, sideDir = Vector3.zero;
+
+        int corner = 1, hits = 0;
+        float nextReplan = Time.realtimeSinceStartup + 2f;
+        var plugs = new System.Collections.Generic.List<GameObject>();
+        bool Replan()
+        {
+            corner = 1;
+            return NavMesh.SamplePosition(hp.transform.position, out NavMeshHit a, 4f, NavMesh.AllAreas)
+                && NavMesh.SamplePosition(target, out NavMeshHit b, 4f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path);
+        }
+        Replan();
+
+        while (Time.realtimeSinceStartup < limit && totalStuck < 20f)
+        {
+            KillSomeZombies();
+            KeepPlayerAlive();
+            Vector3 flat = target - hp.transform.position; flat.y = 0f;
+            if (flat.magnitude <= arrive) break;
+            // Al entrar a la salida el nivel termina y el juego se congela en la pantalla de victoria.
+            if (LevelDirector.Instance && LevelDirector.Instance.Completed) break;
+
+            // Sin acercarse durante 15 s: está dando vueltas contra algo.
+            if (flat.magnitude < bestLeft - 0.5f) { bestLeft = flat.magnitude; lastProgress = Time.realtimeSinceStartup; }
+            if (Time.realtimeSinceStartup - lastProgress > 15f) break;
+
+            // El mundo cambia (puertas que abren): el camino se revisa cada 2 s.
+            if (Time.realtimeSinceStartup >= nextReplan)
+            {
+                nextReplan = Time.realtimeSinceStartup + 2f;
+                Replan();
+            }
+
+            // Sigue las esquinas del camino; si el objetivo ya se ve cerca y libre, va directo como un jugador.
+            Vector3 c = hp.transform.position + cc.center;
+            bool straight = flat.magnitude < 10f && !Physics.SphereCast(c, cc.radius * 0.9f, flat.normalized, out _, flat.magnitude, ~0, QueryTriggerInteraction.Ignore);
+            while (corner < path.corners.Length - 1)
+            {
+                Vector3 toCorner = path.corners[corner] - hp.transform.position; toCorner.y = 0f;
+                if (toCorner.magnitude > 0.6f) break;
+                corner++;
+            }
+            goal = !straight && corner < path.corners.Length ? path.corners[corner] : target;
+
+            Vector3 d = goal - hp.transform.position; d.y = 0f;
+            Vector3 dir = d.sqrMagnitude > 0.01f ? d.normalized : flat.normalized;
+            if (sidestep > 0f)
+            {
+                dir = sideDir;
+                sidestep -= Time.deltaTime;
+                if (sidestep <= 0f) Replan();
+            }
+
+            Vector3 before = hp.transform.position;
+            cc.Move(dir * speed * Time.deltaTime);
+            Vector3 moved = hp.transform.position - before; moved.y = 0f;
+
+            if (moved.magnitude < speed * Time.deltaTime * 0.2f)
+            {
+                stuck += Time.deltaTime;
+                totalStuck += Time.deltaTime;
+                if (stuck > 0.4f)
+                {
+                    if (Physics.SphereCast(c, cc.radius * 0.9f, dir, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore))
+                        blockers.Add(hit.collider.name);
+                    sideDir = Quaternion.Euler(0f, 90f * side, 0f) * dir;
+                    side = -side;
+                    sidestep = 0.5f;
+                    stuck = 0f;
+                    // Pasillo del NavMesh más angosto que el jugador: se marca como bloqueado y se busca otra ruta,
+                    // que es lo que haría una persona al ver que no cabe.
+                    if (++hits >= 2 && plugs.Count < 4)
+                    {
+                        hits = 0;
+                        var plug = new GameObject("Prueba_Desvio");
+                        plug.transform.position = hp.transform.position + dir * 1.2f;
+                        var o = plug.AddComponent<NavMeshObstacle>();
+                        o.shape = NavMeshObstacleShape.Capsule;
+                        o.radius = 0.8f; o.height = 3f; o.carving = true; o.carveOnlyStationary = false;
+                        plugs.Add(plug);
+                        yield return new WaitForSeconds(0.5f);
+                        Replan();
+                        // Si el tapón dejó sin camino, se quita: no era ese el paso.
+                        if (path.status != NavMeshPathStatus.PathComplete)
+                        {
+                            plugs.Remove(plug);
+                            Destroy(plug);
+                            yield return new WaitForSeconds(0.5f);
+                            Replan();
+                        }
+                        lastProgress = Time.realtimeSinceStartup;
+                    }
+                }
+            }
+            else stuck = 0f;
+            yield return null;
+        }
+        foreach (var plug in plugs) Destroy(plug);
+
+        Vector3 left = target - hp.transform.position; left.y = 0f;
+        bool levelDone = LevelDirector.Instance && LevelDirector.Instance.Completed;
+        Log($"Ruta a {label}: {path.status}, {plugs.Count} desvíos, {(levelDone ? "nivel completado, " : "")}recorrió {Vector3.Distance(start, hp.transform.position):0} m, quedó a {left.magnitude:0.0} m, atorado {totalStuck:0.0} s" +
+            (blockers.Count > 0 ? ", chocó con: " + string.Join(", ", blockers) : ""));
+        if (left.magnitude > arrive && !levelDone)
+        {
+            var near = Physics.OverlapSphere(hp.transform.position + cc.center, 1.6f, ~0, QueryTriggerInteraction.Ignore)
+                .Where(n => n != cc).Select(n => $"{n.name}[{n.GetType().Name} {n.bounds.min:0.0}..{n.bounds.max:0.0}]").Distinct();
+            Log($"FALLA: no se pudo caminar hasta {label} (se quedó en {hp.transform.position}); cerca: {string.Join("; ", near)}");
+            yield return Shot("atorado_" + label.Replace(' ', '_'));
+            Teleport(target);
+        }
+        if (!levelDone) Time.timeScale = 4f;
+    }
+
+    void CheckGateBlocks()
+    {
+        var exit = FindFirstObjectByType<ExitZone>(FindObjectsInactive.Include);
+        var hp = PlayerHealth.Instance;
+        if (!exit || !hp) return;
+        var path = new NavMeshPath();
+        NavMesh.SamplePosition(hp.transform.position, out NavMeshHit a, 4f, NavMesh.AllAreas);
+        NavMesh.SamplePosition(exit.transform.position, out NavMeshHit b, 4f, NavMesh.AllAreas);
+        NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path);
+        Log($"Reja cerrada: camino a la salida = {path.status}; puntos: {string.Join(" ", path.corners.Select(c => $"({c.x:0},{c.y:0.0},{c.z:0})"))}");
+        if (path.status == NavMeshPathStatus.PathComplete) Log("FALLA: la reja del puente se puede rodear");
     }
 
     void Teleport(Vector3 pos)

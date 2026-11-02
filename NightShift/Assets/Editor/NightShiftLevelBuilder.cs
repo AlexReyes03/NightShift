@@ -44,7 +44,7 @@ public static class NightShiftLevelBuilder
             new M("Marker_Generator_1", 95, -78), new M("Marker_Generator_2", 47, 47), new M("Marker_Generator_3", -39, -71),
             // Salida: la reja del puente (requiere la tarjeta roja del estacionamiento norte) y, detrás, el puente.
             new M("Marker_Keycard_Roja", 52, 52),
-            new M("Marker_Door_Roja", -112, 1, yaw: 90f, scale: new Vector3(12f, 1.4f, 1f)),
+            new M("Marker_Door_Roja", -112, 1, yaw: 90f, scale: new Vector3(15f, 1.4f, 1f)),
             new M("Marker_Exit", -128, 1),
             new M("Marker_Checkpoint_1", 40, -60), new M("Marker_Checkpoint_2", -60, 0),
             new M("Marker_Weapon_Rifle", 6, -138),

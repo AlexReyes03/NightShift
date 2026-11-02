@@ -104,7 +104,13 @@ public static class PlayerSetup
             else if (n.StartsWith("Marker_Weapon_") && TryWeapon(n, out var weapon)) MakeWeapon(m, weapon);
             else if (n.StartsWith("Marker_Keycard_")) MakeKeycard(m, ColorFrom(n, "Marker_Keycard_"));
             else if (n.StartsWith("Marker_Keys")) MakeCarKeys(m);
-            else if (n.StartsWith("Marker_Door_")) MakeDoor(m, ColorFrom(n, "Marker_Door_"));
+            else if (n.StartsWith("Marker_Door_"))
+            {
+                // La reja debe tocar las barreras de concreto del puente: con 12 quedaban huecos de 1.6 m a los lados.
+                if (scene.name == "Nivel_2") m.localScale = new Vector3(15f, m.localScale.y, m.localScale.z);
+                MakeDoor(m, ColorFrom(n, "Marker_Door_"));
+                if (scene.name == "Nivel_2") MakePerimeterFence(m);
+            }
             else if (n.StartsWith("Marker_Generator")) MakeGenerator(m);
             else continue;
             count++;
@@ -168,6 +174,44 @@ public static class PlayerSetup
 
     // Puerta de seguridad: hoja de 1.3 × 2.3 m que se desliza a un lado, con franja del color de la tarjeta
     // y NavMeshObstacle con carve (los zombies no pasan hasta que se abre).
+    // Cerca eléctrica que sigue la reja a ambos lados del puente: sin ella se rodeaba por la montaña (sur) y por la playa (norte).
+    static void MakePerimeterFence(Transform doorMarker)
+    {
+        foreach (var go in doorMarker.gameObject.scene.GetRootGameObjects().Where(g => g.name.StartsWith("Cerca_Perimetral")).ToArray())
+            Object.DestroyImmediate(go);
+        FenceSegment(doorMarker, "Cerca_Perimetral_Sur", -8.4f, -290f);
+        FenceSegment(doorMarker, "Cerca_Perimetral_Norte", 10.4f, 135f);
+    }
+
+    static void FenceSegment(Transform doorMarker, string name, float z1, float z2)
+    {
+        const float top = 8f, bottom = -2f;
+        var fence = GameObject.CreatePrimitive(PrimitiveType.Cube); // conserva su BoxCollider (sólido)
+        fence.name = name;
+        SceneManager.MoveGameObjectToScene(fence, doorMarker.gameObject.scene);
+        fence.transform.position = new Vector3(doorMarker.position.x, (top + bottom) * 0.5f, (z1 + z2) * 0.5f);
+        fence.transform.localScale = new Vector3(0.25f, top - bottom, Mathf.Abs(z1 - z2));
+        fence.GetComponent<Renderer>().sharedMaterial = FenceMaterial();
+
+        var obstacle = fence.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = Vector3.zero;
+        obstacle.size = Vector3.one;
+        obstacle.carving = true;
+    }
+
+    static Material FenceMaterial()
+    {
+        const string path = "Assets/Materials/M_Cerca.mat";
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat) return mat;
+        if (!AssetDatabase.IsValidFolder("Assets/Materials")) AssetDatabase.CreateFolder("Assets", "Materials");
+        mat = new Material(Shader.Find("Standard")) { color = new Color(0.16f, 0.17f, 0.19f) };
+        mat.SetFloat("_Glossiness", 0.25f);
+        AssetDatabase.CreateAsset(mat, path);
+        return mat;
+    }
+
     static void MakeDoor(Transform marker, string color)
     {
         var go = ReplaceChild(marker, "Puerta_" + color);

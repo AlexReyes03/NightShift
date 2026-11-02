@@ -125,6 +125,13 @@ public static class FlowSetup
         box.isTrigger = true;
         box.size = new Vector3(5f, 3f, 5f);
         box.center = new Vector3(0f, 1.5f, 0f);
+        // Nivel 2: el marcador queda en el suelo, junto al puente. La zona debe cubrir todo el ancho y alto
+        // del puente: quien obedece "Cruza el puente" pasa por encima y también debe contar.
+        if (scene.name == "Nivel_2")
+        {
+            box.size = new Vector3(6f, 16f, 30f);
+            box.center = new Vector3(0f, 7f, 9f);
+        }
 
         // Luz verde (color del HX-9 / zona segura) que se enciende cuando la salida es el objetivo.
         GameObject beacon = Child(go.transform, "Flow_Salida_Luz");
