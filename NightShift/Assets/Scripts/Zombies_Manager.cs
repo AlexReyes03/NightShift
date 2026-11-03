@@ -130,8 +130,8 @@ public class Zombies_Manager : MonoBehaviour
     }
 
     // Quedarse sin balas con zombies vivos no debe atorar la partida: si casi no queda munición en ninguna
-    // arma, aparece una caja de pistola cerca del jugador, una a la vez y cada 12 s como máximo.
-    const float EmergencyAmmoInterval = 12f;
+    // arma, aparece una caja de pistola cerca del jugador, una a la vez y cada 25 s como máximo.
+    const float EmergencyAmmoInterval = 25f;
     const int EmergencyAmmoFloor = 6;
     float emergencyTimer;
     Pickup emergencyDrop;

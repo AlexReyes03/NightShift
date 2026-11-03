@@ -99,6 +99,14 @@ public class BossController : MonoBehaviour, IDamageable
     public bool IsDead => state == BossState.Muerto;
     public bool IsActive => state != BossState.Dormido && state != BossState.Muerto;
 
+    static readonly Color BossTint = new Color(0.62f, 0.72f, 0.62f, 1f);
+    const float VoiceMaxDistance = 70f;
+    const float StunSwaySpeed = 9f;
+    const float StunSwayDegrees = 9f;
+    const float VisibilityLightRange = 9f;
+    const float VisibilityLightIntensity = 2.5f;
+    Quaternion modelRestRotation = Quaternion.identity;
+
     BossState state = BossState.Dormido;
     int phase = 1;
     float maxHealth;
@@ -150,6 +158,9 @@ public class BossController : MonoBehaviour, IDamageable
         // El NavMeshAgent mueve al jefe; la animación no debe desplazarlo (root motion se escalaría ×2.5).
         if (animator) animator.applyRootMotion = false;
         if (telegraphLight) telegraphLight.enabled = false;
+        if (animator) modelRestRotation = animator.transform.localRotation;
+        CreateVisibilityLight();
+        ApplyBossTint();
 
         RecalculateMaxHealth();
         lastPosition = transform.position;
@@ -220,6 +231,7 @@ public class BossController : MonoBehaviour, IDamageable
 
     void EnterState(BossState next)
     {
+        ResetModelTilt();
         state = next;
         stateTimer = 0f;
 
@@ -382,7 +394,62 @@ public class BossController : MonoBehaviour, IDamageable
 
     void TickStunned()
     {
-        if (stateTimer >= stunDuration) EnterState(BossState.Persigue);
+        if (stateTimer >= stunDuration) { EnterState(BossState.Persigue); return; }
+        // No hay clip de aturdido: el cuerpo se tambalea sobre el Idle y se va calmando.
+        if (!animator || animator.transform == transform) return;
+        float calm = 1f - stateTimer / stunDuration;
+        animator.transform.localRotation = modelRestRotation * Quaternion.Euler(
+            Mathf.Sin(stateTimer * StunSwaySpeed) * StunSwayDegrees * calm,
+            0f,
+            Mathf.Cos(stateTimer * StunSwaySpeed * 0.7f) * StunSwayDegrees * calm);
+    }
+
+    void ResetModelTilt()
+    {
+        if (animator && animator.transform != transform) animator.transform.localRotation = modelRestRotation;
+    }
+
+    // Verde grisáceo del GDD. Debe aplicarse al jugar: el MaterialPropertyBlock no se guarda en la escena.
+    void ApplyBossTint()
+    {
+        var block = new MaterialPropertyBlock();
+        foreach (var rend in GetComponentsInChildren<Renderer>(true))
+        {
+            rend.GetPropertyBlock(block);
+            block.SetColor("_BaseColor", BossTint);
+            block.SetColor("_Color", BossTint);
+            rend.SetPropertyBlock(block);
+        }
+    }
+
+    // El jefe viene de un prefab sin audio: la voz usa los rugidos de GameSfx, con el tono de cada momento.
+    void EnsureVoice()
+    {
+        if (voice && voice.clip) return;
+        if (!voice)
+        {
+            voice = gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 1f;
+            voice.maxDistance = VoiceMaxDistance;
+        }
+        var sfx = GameSfx.Instance;
+        if (sfx && sfx.bossRoarClips != null && sfx.bossRoarClips.Length > 0) voice.clip = sfx.bossRoarClips[0];
+    }
+
+    // El traje verde se perdía en la iluminación verde del laboratorio: una luz neutra lo despega del fondo.
+    void CreateVisibilityLight()
+    {
+        var go = new GameObject("Luz_Visibilidad");
+        go.transform.SetParent(transform, false);
+        go.transform.position = transform.position + Vector3.up * (modelHeight * 0.7f);
+        var bodyLight = go.AddComponent<Light>();
+        bodyLight.type = LightType.Point;
+        bodyLight.color = new Color(1f, 0.93f, 0.82f);
+        bodyLight.range = VisibilityLightRange;
+        bodyLight.intensity = VisibilityLightIntensity;
+        bodyLight.shadows = LightShadows.None;
+        bodyLight.renderMode = LightRenderMode.ForcePixel;
     }
 
     void TickSlamWindup(float dt)
@@ -537,6 +604,7 @@ public class BossController : MonoBehaviour, IDamageable
 
     void Die()
     {
+        ResetModelTilt();
         state = BossState.Muerto;
         stateTimer = 0f;
         acidPending = false;
@@ -592,6 +660,7 @@ public class BossController : MonoBehaviour, IDamageable
     public void OnRetry()
     {
         if (state == BossState.Muerto) return;
+        ResetModelTilt();
         minions.Clear();
         DestroyAcidPools();
         state = BossState.Dormido;
@@ -787,6 +856,7 @@ public class BossController : MonoBehaviour, IDamageable
 
     void PlayVoice(float pitch)
     {
+        EnsureVoice();
         if (!voice || !voice.clip) return;
         voice.pitch = pitch;
         voice.PlayOneShot(voice.clip, GameSettings.SfxVolume);

@@ -696,7 +696,7 @@ public class Zombie_Controller : MonoBehaviour
         if (!NavMesh.SamplePosition(player.position, out var from, 3f, NavMesh.AllAreas)) return transform.position;
         var path = new NavMeshPath();
         // Con la barricada en pie el NavMesh sí pasa, pero el jugador no: su botín cae de este lado.
-        if (!Object_Hitbox.BarricadeStanding && NavMesh.CalculatePath(from.position, transform.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
+        if (!Object_Hitbox.BarricadeStanding && PickupFactory.IsGroundLevel(transform.position, from.position) && NavMesh.CalculatePath(from.position, transform.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
             return transform.position;
         return PickupFactory.PointNearPlayer(player);
     }

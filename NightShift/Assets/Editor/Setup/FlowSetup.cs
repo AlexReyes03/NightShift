@@ -377,7 +377,8 @@ public static class FlowSetup
                     {
                         kind = StepKind.SobrevivirOleadas, firstWave = 0, amount = 2,
                         text = "Defiende la barricada: oleada {0}/3",
-                        radioOnComplete = "Bien hecho. Pedí un helicóptero de evacuación, pero tarda. Aguanta un poco más.",
+                        radioOnComplete = "Bien hecho. Tengo que decirte la verdad: el brote salió de Helix, un lote defectuoso de nuestro HX-9. " +
+                                          "Pedí un helicóptero de evacuación, pero tarda. Aguanta un poco más.",
                     },
                     new ObjectiveStep
                     {

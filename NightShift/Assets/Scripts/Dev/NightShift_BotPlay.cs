@@ -59,6 +59,7 @@ public class NightShift_BotPlay : MonoBehaviour
         public readonly bool[] unlocked = new bool[3];
         public int hits, headHits, kills, headKills;
         public readonly int[] killsByType = new int[4];
+        public readonly int[] killsByWeapon = new int[3];
         public float barricadeMin = float.MaxValue;
         public int meleeSwings, meleeHits, jumps, reloads, switches, ePresses, stuck, gensNoRifle, frozen, fallas, errors, dryFires;
         public readonly Dictionary<string, int> pickups = new Dictionary<string, int>();
@@ -157,7 +158,7 @@ public class NightShift_BotPlay : MonoBehaviour
     Interactable interactItem;
     float interactTimer, nextNavGoal, nextEPress, nextJitter;
     Vector3 navGoal;
-    bool itemFlagged, interactLook;
+    bool itemFlagged, interactLook, interactHasGoal;
     Vector3 interactPoint;
     string lastPrompt;
 
@@ -470,6 +471,7 @@ public class NightShift_BotPlay : MonoBehaviour
         cur.kills++;
         if (head) cur.headKills++;
         cur.killsByType[(int)t]++;
+        if (wm) cur.killsByWeapon[(int)wm.Current]++;
     }
 
     void OnPlayerDied()
@@ -1468,6 +1470,16 @@ public class NightShift_BotPlay : MonoBehaviour
         if (FleeAcid()) return;
         if (stepKind == StepKind.DerrotarJefe && boss && !boss.IsDead && boss.IsActive)
         {
+            bool charging = boss.State == BossController.BossState.CargaEmbestida || boss.State == BossController.BossState.Embestida;
+            if (pickupGoal && !charging && (hp.Health < 45f || AllWeaponsEmpty()))
+            {
+                // Como una persona: con poca vida o sin balas va por el botiquín o la caja y sigue esquivando la embestida.
+                Vector3 g = pickupGoal.transform.position;
+                if (Time.time - pickupStart <= 25f) { WalkPath(g, 0.25f, "recogible " + pickupGoal.kind); return; }
+                pickupBlacklist.Add(pickupGoal.GetInstanceID());
+                pickupGoal = null;
+            }
+            else if (!charging) pickupGoal = null;
             BossMove();
             return;
         }
@@ -1479,7 +1491,7 @@ public class NightShift_BotPlay : MonoBehaviour
         if (pickupGoal && (tDist > 8f || critical))
         {
             Vector3 g = pickupGoal.transform.position;
-            if (Time.time - pickupStart > 25f) { pickupBlacklist.Add(pickupGoal.GetInstanceID()); pickupGoal = null; }
+            if (Time.time - pickupStart > 25f) { Note($"se descarta {pickupGoal.kind} en {g:0.0} tras 25 s, jugador en {player.position:0.0}"); pickupBlacklist.Add(pickupGoal.GetInstanceID()); pickupGoal = null; }
             else { WalkPath(g, 0.25f, "recogible " + pickupGoal.kind); return; }
         }
 
@@ -1647,7 +1659,7 @@ public class NightShift_BotPlay : MonoBehaviour
         cur.stuck++;
         lastProgressClock = walkClock;
         var around = string.Join(", ", blockers.Take(6));
-        Falla($"atasco: {StuckSeconds:0} s sin avanzar hacia {label} en {player.position:0.0}, faltan {pathLeft:0} m" + (around.Length > 0 ? $", chocó con: {around}" : ""));
+        Falla($"atasco: {StuckSeconds:0} s sin avanzar hacia {label} {walkGoal:0.0} en {player.position:0.0}, faltan {pathLeft:0} m" + (around.Length > 0 ? $", chocó con: {around}" : ""));
         if (cur.stuck <= 6) ShotAsync("atasco_" + cur.stuck);
 
         if (pickupGoal && label.StartsWith("recogible")) { pickupBlacklist.Add(pickupGoal.GetInstanceID()); pickupGoal = null; }
@@ -1682,20 +1694,24 @@ public class NightShift_BotPlay : MonoBehaviour
             interactTimer = 0f;
             itemFlagged = false;
             nextNavGoal = 0f;
+            interactHasGoal = false;
         }
         Bounds b = BoundsOf(it);
         Vector3 nearFlat = b.ClosestPoint(player.position);
         float flatDist = Flat(nearFlat - player.position).magnitude;
 
-        if (flatDist > 1.7f)
+        // Si ya llegó al punto de la ruta se queda ahí y mira el objeto: la tecla E alcanza 2.5 m.
+        bool atNavGoal = interactHasGoal && Flat(navGoal - player.position).magnitude <= 0.4f && flatDist <= 2.2f;
+        if (flatDist > 1.7f && !atNavGoal)
         {
-            if (Time.time >= nextNavGoal) { nextNavGoal = Time.time + 1.5f; navGoal = NavGoalFor(b); }
+            if (Time.time >= nextNavGoal) { nextNavGoal = Time.time + 1.5f; navGoal = NavGoalFor(b); interactHasGoal = true; }
             WalkPath(navGoal, 0.4f, objectiveLabel);
             return;
         }
 
         // Ya está cerca: barre la mirada sobre el objeto hasta que aparezca el texto [E] (PressEIfPrompted presiona).
         interactTimer += dt;
+        if (atNavGoal && sidestep <= 0f) ApplyMove(Flat(nearFlat - player.position), false); // se arrima: los ojos también cuentan en los 2.5 m
         Vector3 eye = cam.transform.position;
         interactPoint = Vector3.Lerp(b.ClosestPoint(eye), b.center, Mathf.PingPong(interactTimer * 0.6f, 1f));
         interactLook = true;
@@ -1938,7 +1954,7 @@ public class NightShift_BotPlay : MonoBehaviour
         bool hasP = HasAmmo(WeaponType.Pistola), hasS = HasAmmo(WeaponType.Escopeta), hasR = HasAmmo(WeaponType.Rifle);
         bool big = tb || (tz && tz.type == ZombieType.Tanque);
         float d = tDist;
-        if (hasS && d <= (big ? 8f : 7f)) return WeaponType.Escopeta;
+        if (hasS && d <= (big ? 8f : 11f)) return WeaponType.Escopeta; // de cerca rinde más y reparte el uso de las armas
         if (hasR)
         {
             var r = wm.GetWeapon(WeaponType.Rifle);
@@ -2156,7 +2172,7 @@ public class NightShift_BotPlay : MonoBehaviour
         bool inPosition = baiting && Flat(bait - player.position).magnitude < 2f;
         if (inPosition && (s == BossController.BossState.CargaEmbestida || s == BossController.BossState.Embestida)) return;
 
-        if (s == BossController.BossState.CargaEmbestida)
+        if (s == BossController.BossState.CargaEmbestida || s == BossController.BossState.Embestida)
         {
             // Telegrafía: sin pilar de por medio, esquiva de lado.
             Vector3 lateral = Vector3.Cross(Vector3.up, toBoss.normalized) * strafeSide;
@@ -2273,9 +2289,9 @@ public class NightShift_BotPlay : MonoBehaviour
         foreach (var l in levels) AppendLevel(r, l);
 
         r.AppendLine("=== Cobertura de mecánicas (toda la corrida) ===");
-        int[] sh = new int[3], ht = new int[3];
-        foreach (var l in levels) for (int i = 0; i < 3; i++) { sh[i] += l.shots[i]; ht[i] += l.weaponHits[i]; }
-        for (int i = 0; i < 3; i++) r.AppendLine($"Disparo con {(WeaponType)i}: {sh[i]} disparos, {ht[i]} aciertos");
+        int[] sh = new int[3], ht = new int[3], kw = new int[3];
+        foreach (var l in levels) for (int i = 0; i < 3; i++) { sh[i] += l.shots[i]; ht[i] += l.weaponHits[i]; kw[i] += l.killsByWeapon[i]; }
+        for (int i = 0; i < 3; i++) r.AppendLine($"Disparo con {(WeaponType)i}: {sh[i]} disparos, {ht[i]} aciertos, {kw[i]} bajas");
         r.AppendLine($"Golpe V: {levels.Sum(l => l.meleeSwings)} golpes, {levels.Sum(l => l.meleeHits)} conectaron");
         r.AppendLine($"Salto: {levels.Sum(l => l.jumps)} · Recargas: {levels.Sum(l => l.reloads)} · Cambios de arma: {levels.Sum(l => l.switches)} · Tecla E: {levels.Sum(l => l.ePresses)} · Zoom del rifle: {levels.Sum(l => l.zoomSeconds):0} s");
         r.AppendLine($"Recogidos: botiquín {levels.Sum(l => Count(l.pickups, "botiquin"))}, chaleco {levels.Sum(l => Count(l.pickups, "chaleco"))}, munición {levels.Sum(l => Count(l.pickups, "municion"))}, arma {levels.Sum(l => Count(l.pickups, "arma"))}, tarjeta {levels.Sum(l => Count(l.pickups, "tarjeta"))}, llaves {levels.Sum(l => Count(l.pickups, "llaves"))}");
@@ -2318,7 +2334,7 @@ public class NightShift_BotPlay : MonoBehaviour
             string use = totalShots > 0 ? Pct((float)l.shots[i] / totalShots) : "0 %";
             string consumption = avail > 0 ? Pct(Mathf.Clamp01((float)l.shots[i] / avail)) : "n/d";
             string end = l.maxAmmo[i] > 0 ? Pct((float)(l.endMag[i] + l.endReserve[i]) / l.maxAmmo[i]) : "n/d";
-            r.AppendLine($"  {(WeaponType)i}: uso {use}, {l.shots[i]} disparos, {l.weaponHits[i]} aciertos, consumo {consumption} de {avail} balas (inicio {l.startAmmo[i]}, recibidas {l.gained[i]}, por checkpoint {l.refunded[i]}), al terminar {l.endMag[i]}+{l.endReserve[i]} = {end} del máximo");
+            r.AppendLine($"  {(WeaponType)i}: uso {use}, {l.shots[i]} disparos, {l.weaponHits[i]} aciertos, {l.killsByWeapon[i]} bajas, consumo {consumption} de {avail} balas (inicio {l.startAmmo[i]}, recibidas {l.gained[i]}, por checkpoint {l.refunded[i]}), al terminar {l.endMag[i]}+{l.endReserve[i]} = {end} del máximo");
         }
         r.AppendLine($"Sin munición en ningún arma: {l.noAmmoSeconds:0} s · Gatillo en vacío: {l.dryFires}");
         r.AppendLine($"Golpes V: {l.meleeSwings} ({l.meleeHits} conectaron) · Saltos: {l.jumps} · Recargas: {l.reloads} · Cambios de arma: {l.switches} · E: {l.ePresses} · Zoom: {l.zoomSeconds:0} s");

@@ -33,6 +33,54 @@ public class NightShift_FullRunTest : MonoBehaviour
     void Awake() => Application.logMessageReceived += OnLog;
     void Start() { Directory.CreateDirectory(outDir); StartCoroutine(Run()); }
 
+    // ------------------------------------------------------------------ audio real
+    // Mide lo que de verdad sale del AudioListener: no dice si suena bien, pero sí si suena algo.
+    const float SilenceRms = 0.0005f;
+    readonly float[] audioBuffer = new float[1024];
+    readonly System.Collections.Generic.Dictionary<string, float> sceneAudio = new System.Collections.Generic.Dictionary<string, float>();
+    float audioPeak;
+
+    void Update()
+    {
+        AudioListener.GetOutputData(audioBuffer, 0);
+        float sum = 0f;
+        foreach (float v in audioBuffer) sum += v * v;
+        float rms = Mathf.Sqrt(sum / audioBuffer.Length);
+        audioPeak = Mathf.Max(audioPeak, rms);
+        string scene = SceneManager.GetActiveScene().name;
+        sceneAudio.TryGetValue(scene, out float best);
+        sceneAudio[scene] = Mathf.Max(best, rms);
+        if (!clipsChecked.Contains(scene)) { clipsChecked.Add(scene); CheckClips(scene); }
+    }
+
+    readonly System.Collections.Generic.HashSet<string> clipsChecked = new System.Collections.Generic.HashSet<string>();
+
+    // Todos los campos de audio de GameSfx y MusicManager deben tener clip asignado.
+    void CheckClips(string scene)
+    {
+        foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+        {
+            if (!(mb is GameSfx) && !(mb is MusicManager)) continue;
+            int total = 0, missing = 0;
+            foreach (var f in mb.GetType().GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                if (f.FieldType == typeof(AudioClip)) { total++; if (!(AudioClip)f.GetValue(mb)) { missing++; Log($"Audio: {mb.GetType().Name}.{f.Name} sin clip"); } }
+                else if (f.FieldType == typeof(AudioClip[]))
+                    foreach (var c in (AudioClip[])f.GetValue(mb) ?? new AudioClip[0]) { total++; if (!c) { missing++; Log($"Audio: {mb.GetType().Name}.{f.Name} con entrada vacía"); } }
+            }
+            Log($"Audio {scene}: {mb.GetType().Name} con {total} clips, {missing} sin asignar");
+        }
+    }
+
+    void ReportAudio()
+    {
+        foreach (var kv in sceneAudio)
+        {
+            Log($"Audio {kv.Key}: nivel máximo de salida {kv.Value:0.0000}");
+            if (kv.Value < SilenceRms) Log($"FALLA: {kv.Key} no emitió sonido");
+        }
+    }
+
     void OnLog(string msg, string stack, LogType type)
     {
         if (type == LogType.Exception || type == LogType.Error) { errors++; Log($"!! {type}: {msg}\n{stack}"); }
@@ -101,7 +149,7 @@ public class NightShift_FullRunTest : MonoBehaviour
 
         if (testDefeat) yield return TestDefeatAndRetry();
 
-        float timeout = Time.realtimeSinceStartup + 500f;
+        float timeout = Time.realtimeSinceStartup + 900f;
         int lastStep = -1;
         Time.timeScale = speedUp; // acelera oleadas y temporizadores
         while (!director.Completed && Time.realtimeSinceStartup < timeout)
@@ -114,11 +162,13 @@ public class NightShift_FullRunTest : MonoBehaviour
                 yield return new WaitForSecondsRealtime(0.6f);
                 yield return Shot($"{scene}_paso{lastStep}_{director.steps[lastStep].kind}");
                 Log($"{scene} paso {lastStep}: {director.steps[lastStep].kind} — \"{director.ObjectiveText}\"");
+                yield return TestPlacedPickups();
                 Time.timeScale = speedUp;
             }
             yield return DriveStep(director.steps[director.CurrentStep]);
             yield return null;
         }
+        ReportUntestedPickups(scene);
         Time.timeScale = 1f;
         if (!director.Completed) { Log($"FALLA: {scene} no se completó (paso {director.CurrentStep}: \"{director.ObjectiveText}\")"); yield break; }
 
@@ -128,6 +178,58 @@ public class NightShift_FullRunTest : MonoBehaviour
         if (stats) Log($"{scene} stats: tiempo {stats.Elapsed:0}s, bajas {stats.Kills}, precisión {stats.Accuracy:P0}");
         var end = FindFirstObjectByType<EndGameController>();
         if (end && !director.IsFinalLevel) end.ContinueToNextLevel();
+    }
+
+    // Camina hasta cada botiquín, chaleco y caja colocados en el nivel y comprueba que el jugador los toca.
+    // Los que aún no tienen camino (detrás de una puerta) se prueban al avanzar de paso.
+    readonly System.Collections.Generic.HashSet<int> testedPickups = new System.Collections.Generic.HashSet<int>();
+    bool walkFailed, walkQuiet;
+
+    IEnumerator TestPlacedPickups()
+    {
+        var hp = PlayerHealth.Instance;
+        if (!hp) yield break;
+        var cc = hp.GetComponent<CharacterController>();
+        var path = new NavMeshPath();
+        Vector3 home = hp.transform.position;
+        foreach (var k in FindObjectsByType<Pickup>(FindObjectsSortMode.None))
+        {
+            if (!k || k.lifetime > 0f || !testedPickups.Add(k.GetInstanceID())) continue;
+            Vector3 at = k.transform.position;
+            if (!NavMesh.SamplePosition(hp.transform.position, out NavMeshHit a, 4f, NavMesh.AllAreas)
+                || !NavMesh.SamplePosition(at, out NavMeshHit b, 2f, NavMesh.AllAreas)
+                || !NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path)
+                || path.status != NavMeshPathStatus.PathComplete)
+            {
+                testedPickups.Remove(k.GetInstanceID());
+                continue;
+            }
+
+            string label = $"{k.kind} en {at:0.0}";
+            // El caminante de la prueba es más torpe que una persona: si se traba por dónde venía, repite desde el inicio del paso.
+            walkQuiet = true;
+            yield return WalkTo(at, label, 0.6f);
+            if (walkFailed)
+            {
+                Teleport(home);
+                walkQuiet = false;
+                yield return WalkTo(at, label, 0.6f);
+            }
+            walkQuiet = false;
+            yield return new WaitForSeconds(0.2f);
+            if (LevelDirector.Instance && LevelDirector.Instance.Completed) yield break;
+            if (walkFailed) { Teleport(home); continue; } // WalkTo ya registró la falla
+            bool touched = !k || Physics.OverlapSphere(at + Vector3.up * 0.4f, 0.7f, ~0, QueryTriggerInteraction.Ignore).Contains(cc);
+            Log(touched ? $"Recogible alcanzado: {label}" : $"FALLA: el jugador no alcanza {label}; quedó en {hp.transform.position:0.0}");
+        }
+        Teleport(home); // el paso sigue desde donde estaba
+    }
+
+    void ReportUntestedPickups(string scene)
+    {
+        foreach (var k in FindObjectsByType<Pickup>(FindObjectsSortMode.None))
+            if (k && k.lifetime <= 0f && !testedPickups.Contains(k.GetInstanceID()))
+                Log($"Sin comprobar en {scene}: {k.kind} en {k.transform.position:0.0} no tuvo camino en ningún paso");
     }
 
     // Muere a propósito, revisa la pantalla de derrota y reintenta desde el checkpoint.
@@ -224,8 +326,15 @@ public class NightShift_FullRunTest : MonoBehaviour
         var w = wm.CurrentWeapon;
         if (!w || w.Type != type) { Log($"FALLA: no cambió a {type}"); yield break; }
         int before = w.Magazine;
+        yield return new WaitForSecondsRealtime(0.5f);
+        audioPeak = 0f;
+        yield return new WaitForSecondsRealtime(0.3f);
+        float quiet = audioPeak;
+        audioPeak = 0f;
         wm.PullTrigger();
         yield return new WaitForSecondsRealtime(0.3f);
+        Log($"Audio disparo {type}: {quiet:0.0000} antes, {audioPeak:0.0000} al disparar");
+        if (audioPeak <= quiet) Log($"FALLA: el disparo de {type} no se oye sobre el fondo");
         yield return Shot("arma_" + type);
         if (w.Magazine != before - 1) Log($"FALLA: {type} no gastó bala ({before} → {w.Magazine})");
         int reserve = w.Reserve;
@@ -386,6 +495,9 @@ public class NightShift_FullRunTest : MonoBehaviour
         var path = new NavMeshPath();
         var blockers = new System.Collections.Generic.HashSet<string>();
         Vector3 goal = target, sideDir = Vector3.zero;
+        const float Gravity = 19.6f, JumpSpeed = 6.26f; // salto de 1 m, como FPS_PlayerController
+        float verticalSpeed = -4f;
+        bool triedJump = false;
 
         int corner = 1, hits = 0;
         float nextReplan = Time.realtimeSinceStartup + 2f;
@@ -440,15 +552,25 @@ public class NightShift_FullRunTest : MonoBehaviour
             }
 
             Vector3 before = hp.transform.position;
-            cc.Move(dir * speed * Time.deltaTime);
+            if (cc.isGrounded && verticalSpeed < 0f) verticalSpeed = -4f;
+            else verticalSpeed -= Gravity * Time.deltaTime;
+            cc.Move((dir * speed + Vector3.up * verticalSpeed) * Time.deltaTime); // con gravedad y salto, como el jugador
             Vector3 moved = hp.transform.position - before; moved.y = 0f;
 
             if (moved.magnitude < speed * Time.deltaTime * 0.2f)
             {
                 stuck += Time.deltaTime;
                 totalStuck += Time.deltaTime;
-                if (stuck > 0.4f)
+                // Lo bajo se salta (el NavMesh pasa por encima de montones que no caben en un escalón); si no basta, se rodea.
+                if (stuck > 0.4f && cc.isGrounded && !triedJump)
                 {
+                    verticalSpeed = JumpSpeed;
+                    triedJump = true;
+                    stuck = 0f;
+                }
+                else if (stuck > 0.4f)
+                {
+                    triedJump = false;
                     if (Physics.SphereCast(c, cc.radius * 0.9f, dir, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore))
                         blockers.Add(hit.collider.name);
                     sideDir = Quaternion.Euler(0f, 90f * side, 0f) * dir;
@@ -485,6 +607,7 @@ public class NightShift_FullRunTest : MonoBehaviour
         }
         foreach (var plug in plugs) Destroy(plug);
 
+        walkFailed = false;
         Vector3 left = target - hp.transform.position; left.y = 0f;
         bool levelDone = LevelDirector.Instance && LevelDirector.Instance.Completed;
         Log($"Ruta a {label}: {path.status}, {plugs.Count} desvíos, {(levelDone ? "nivel completado, " : "")}recorrió {Vector3.Distance(start, hp.transform.position):0} m, quedó a {left.magnitude:0.0} m, atorado {totalStuck:0.0} s" +
@@ -493,9 +616,13 @@ public class NightShift_FullRunTest : MonoBehaviour
         {
             var near = Physics.OverlapSphere(hp.transform.position + cc.center, 1.6f, ~0, QueryTriggerInteraction.Ignore)
                 .Where(n => n != cc).Select(n => $"{n.name}[{n.GetType().Name} {n.bounds.min:0.0}..{n.bounds.max:0.0}]").Distinct();
-            Log($"FALLA: no se pudo caminar hasta {label} (se quedó en {hp.transform.position}); cerca: {string.Join("; ", near)}");
-            yield return Shot("atorado_" + label.Replace(' ', '_'));
-            Teleport(target);
+            walkFailed = true;
+            Log($"{(walkQuiet ? "Aviso" : "FALLA")}: no se pudo caminar hasta {label} (se quedó en {hp.transform.position}); cerca: {string.Join("; ", near)}");
+            if (!walkQuiet)
+            {
+                yield return Shot("atorado_" + label.Replace(' ', '_'));
+                Teleport(target);
+            }
         }
         if (!levelDone) Time.timeScale = speedUp;
     }
@@ -534,6 +661,7 @@ public class NightShift_FullRunTest : MonoBehaviour
     {
         Time.timeScale = 1f;
         yield return new WaitForSecondsRealtime(1f);
+        ReportAudio();
         Log($"FIN. errores/excepciones: {errors}");
         File.WriteAllText(Path.Combine(outDir, "full_report.txt"), report.ToString());
         Application.Quit(errors == 0 ? 0 : 2);

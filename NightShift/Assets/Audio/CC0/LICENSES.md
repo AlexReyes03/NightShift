@@ -67,7 +67,7 @@ Estos clips de `Assets/Audio/` **no son parte del CC0 de arriba**. Están desde 
 | `SFX_Environment_1.mp3` | `Nivel_3` | Por confirmar | Por confirmar |
 | `SFX_Environment_2.mp3` | `Nivel_Start`, `Nivel_Game` (`Environment`) | Por confirmar | Por confirmar |
 | `SFX_Radio_Static_1.wav` | `Nivel_Start`, `Nivel_Game`, `Nivel_2`, `Nivel_3` | Por confirmar | Por confirmar |
-| `SFX_Revolver_Shoot_1.wav` | `Player_FPS.prefab`, `Nivel_Start`, `Nivel_Game`, `Nivel_2`, `Nivel_3` | Por confirmar | Por confirmar |
+| `SFX_Revolver_Shoot_1.wav` (asignado, pero el juego no lo reproduce: el disparo que se oye es `SFX_Pistola_Disparo.wav`, CC0) | `Player_FPS.prefab`, `Nivel_Start`, `Nivel_Game`, `Nivel_2`, `Nivel_3` | Por confirmar | Por confirmar |
 | `SFX_Zombie_1.mp3`, `SFX_Zombie_2.mp3`, `SFX_Zombie_3.mp3` | Prefabs `Zombie_1` a `Zombie_10` | Por confirmar | Por confirmar |
 | `SFX_Zombie_Death_1.mp3` | Prefabs `Zombie_1` a `Zombie_10` | Por confirmar | Por confirmar |
 | `Audio_Heli_1Min.wav` | Sin asignar en escenas ni prefabs | Por confirmar | Por confirmar |

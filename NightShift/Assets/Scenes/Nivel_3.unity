@@ -14726,7 +14726,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   esfera_Invertida: {fileID: 9117903315629942992}
   zombiePrefabs:
-  - {fileID: 66214552758758974, guid: 900aa3d1235465e43b600b63a58fe55a, type: 3}
   - {fileID: 66214552758758974, guid: f38eb30e5528e544e962ce8cb5b36b3a, type: 3}
   - {fileID: 66214552758758974, guid: f7882188bb5a5b84fae7ba2f927fe85e, type: 3}
   - {fileID: 66214552758758974, guid: cdd6125218b01e34bbc506a05189b130, type: 3}
@@ -82596,7 +82595,7 @@ Transform:
   m_GameObject: {fileID: 1090276517}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 100, y: 0.00038099612, z: -125}
+  m_LocalPosition: {x: 100, y: 0.0004, z: -123}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

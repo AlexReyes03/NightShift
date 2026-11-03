@@ -21,6 +21,8 @@ public class PickupFactory : MonoBehaviour
     void OnDestroy() { if (Instance == this) Instance = null; }
 
     // Crea un objeto en el suelo. Funciona aunque no haya PickupFactory en la escena.
+    const float MaxDropStep = 0.15f; // el NavMesh cubre escombros y barriles: el botín cae a ras del suelo del jugador
+
     public static Pickup Spawn(PickupKind kind, WeaponType ammoType, Vector3 position)
     {
         var go = new GameObject("Drop_" + kind);
@@ -38,6 +40,12 @@ public class PickupFactory : MonoBehaviour
         return pickup;
     }
 
+    // Más alto que un escalón ya no se alcanza caminando: el botín quedaría encima de un barril o una caja.
+    public static bool IsGroundLevel(Vector3 point, Vector3 reference)
+    {
+        return Mathf.Abs(point.y - reference.y) <= MaxDropStep;
+    }
+
     // Punto cercano al jugador que puede alcanzar a pie y sin nada de por medio (ni la barricada).
     public static Vector3 PointNearPlayer(Transform player)
     {
@@ -50,11 +58,22 @@ public class PickupFactory : MonoBehaviour
             if (NavMesh.SamplePosition(candidate, out var hit, 1.5f, NavMesh.AllAreas)
                 && NavMesh.CalculatePath(from.position, hit.position, NavMesh.AllAreas, path)
                 && path.status == NavMeshPathStatus.PathComplete
-                && !Physics.Linecast(player.position + Vector3.up, hit.position + Vector3.up * 0.5f, ~0, QueryTriggerInteraction.Ignore)
+                && IsGroundLevel(hit.position, from.position) // el NavMesh también cubre barriles y cajas
+                && WalkableStraight(player.position, hit.position)
                 && !Physics.CheckSphere(hit.position + Vector3.up * 0.8f, 0.6f, ~0, QueryTriggerInteraction.Ignore)) // no pegada a un obstáculo
                 return hit.position;
         }
         return player.position; // sin sitio libre: a sus pies, se recoge de inmediato
+    }
+
+    // Barre el cuerpo del jugador hasta el punto; lo que el Step Offset permite pisar queda por debajo del barrido.
+    static bool WalkableStraight(Vector3 from, Vector3 to)
+    {
+        Vector3 flat = new Vector3(to.x - from.x, 0f, to.z - from.z);
+        float distance = flat.magnitude;
+        if (distance < 0.01f) return true;
+        return !Physics.CapsuleCast(from + Vector3.up * 0.75f, from + Vector3.up * 1.4f, 0.3f, flat / distance, distance,
+                                    ~0, QueryTriggerInteraction.Ignore);
     }
 
     public GameObject ModelFor(PickupKind kind, WeaponType ammoType)

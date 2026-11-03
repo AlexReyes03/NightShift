@@ -42,10 +42,23 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     // La barricada de la escena (para checkpoints).
     public static Object_Hitbox Main { get; private set; }
 
+    // El jugador alcanza 1.4 m; con 2.5 m de collider no puede subirse. Los disparos lo ignoran.
+    const float BlockingHeight = 2.5f;
+
+    void RaiseBlockingCollider()
+    {
+        var box = GetComponent<BoxCollider>();
+        if (!box) return;
+        float bottom = box.center.y - box.size.y * 0.5f;
+        box.size = new Vector3(box.size.x, BlockingHeight - bottom, box.size.z);
+        box.center = new Vector3(box.center.x, bottom + box.size.y * 0.5f, box.center.z);
+    }
+
     void Awake()
     {
         Main = this;
         currentHealth = maxHealth;
+        RaiseBlockingCollider();
         InitializeHealthBar();
     }
 
@@ -56,8 +69,8 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetCount() => standingCount = 0;
 
-    // Mientras resiste no se puede cruzar de un salto: mide 1.35 m y el jugador alcanza 1.4 m
-    // (salto de 1 m + escalón de 0.4 m). Si queda encima o del otro lado, regresa a su lado.
+    // Respaldo del collider alto: si por cualquier motivo el jugador queda encima o del otro lado
+    // mientras resiste, regresa a su lado.
     const float BarricadeOverlapTolerance = 0.05f;
     const float BarricadeClearance = 0.01f;
     BoxCollider wall;

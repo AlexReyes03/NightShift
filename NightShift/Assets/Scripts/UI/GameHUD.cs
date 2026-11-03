@@ -451,11 +451,11 @@ public class GameHUD : MonoBehaviour
         hitmarker = HudHitmarker.Create(root);
 
         var banner = UIFactory.CreateRect("Aviso", root);
-        UIFactory.Place(banner, new Vector2(0.5f, 0.5f), new Vector2(0f, 230f), new Vector2(1000f, 140f));
+        UIFactory.Place(banner, new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1000f, 140f)); // arriba de la mira, sin tapar el centro
         bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
         bannerGroup.alpha = 0f;
         bannerGroup.blocksRaycasts = false;
-        bannerTitle = UIFactory.CreateText("Titulo", banner, "", titleFont, 86f, white, TextAlignmentOptions.Center);
+        bannerTitle = UIFactory.CreateText("Titulo", banner, "", titleFont, 64f, white, TextAlignmentOptions.Center);
         UIFactory.Place(bannerTitle.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1000f, 92f));
         bannerTitle.characterSpacing = 10f;
         var line = UIFactory.CreateImage("Linea", banner, accent);
