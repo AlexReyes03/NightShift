@@ -64,6 +64,23 @@ Una sesión aparte con ratón y teclado reales sobre un build anterior (mismo me
 | Difícil (66) | 55 % | 27 % | 18 % |
 | Fácil (64) | 56 % | 17 % | 27 % |
 
+### Sensibilidad con peor puntería
+
+El bot normal acierta 62–69 %, y una persona puede acertar menos. Se repitieron 6 campañas con el mismo build, pidiendo 40–50 % de precisión. El bot no llegó a esa cifra: su error tiene un tope y a corta distancia sigue acertando. En el Nivel 1 logró 51–61 %. Los reintentos no los limita el juego: el tope de 8 es del bot y aquí se subió a 30–40 en tres campañas.
+
+| Dificultad (semilla, precisión pedida) | Campaña | Precisión en el Nivel 1 | Pistola al terminar el Nivel 1 | Muertes no provocadas en el Nivel 3 | Armas: pistola / escopeta / rifle |
+|---|---|---|---|---|---|
+| Normal (61, 50 %) | Ganada | 61 % | 52 % | 4 | 43 / 25 / 32 |
+| Normal (62, 50 %) | Ganada | 58 % | 14 % | 0 | 51 / 22 / 28 |
+| Normal (67, 50 %) | Ganada | 60 % | 71 % | 0 | 52 / 24 / 24 |
+| Normal (68, 40 %) | Ganada | 51 % | 20 % | 5 | 48 / 25 / 27 |
+| Difícil (66, 50 %) | Ganada | 54 % | 10 % | 12 | 51 / 11 / 38 |
+| Difícil (63, 40 %) | Ganada | 55 % | 12 % | 10 | 47 / 37 / 15 |
+
+- **Dificultad:** Difícil se gana con menos puntería, a costa de muchas muertes. En la semilla 63 la barricada cayó una vez y el nivel se ganó al reintentar.
+- **Munición:** la pistola termina el Nivel 1 entre 10 % y 71 %, y con las mismas semillas varía entre baterías. No se ajustó: el 87–95 % de la batería anterior fue una racha y la cifra depende de la puntería y de cuántas cajas recoge.
+- **Armas:** en Normal las tres armas llegan a 20 % en estas 4 campañas. Las diferencias aparecen en Fácil y Difícil, y el arma la decide una regla del bot.
+
 ### Rendimiento en una Mac con M5 Pro (1920×1080, hasta 20 zombies)
 
 Nivel 2, el más pesado, después de simplificar colliders. Media y Baja se midieron 3 veces y Alta 2 veces, sobre el mismo build. Es un equipo potente; no sustituye la medición en una PC de gama media.
@@ -105,11 +122,13 @@ Nivel 2, el más pesado, después de simplificar colliders. Media y Baja se midi
 
 | Problema | Estado |
 |---|---|
-| El bot tuvo 1 atasco de 15 s en 6 campañas, en combate, hacia un botiquín en un andamio del Nivel 3 (Difícil). No impidió terminar, y la prueba completa llegó caminando a esa caja. Antes de simplificar colliders ya había atascos del mismo tipo | Revisar en la prueba con jugadores |
-| En Normal el bot termina el Nivel 1 con 87–95 % de munición de pistola y no muere salvo a propósito. La meta del GDD es de 2–4 muertes y 10–30 %. Con la barricada en pie los zombies no atacan al jugador, así que en el Nivel 1 las muertes no pueden medir la dificultad | Medir con jugadores; ajustar con `Zombies_Manager.EmergencyAmmoInterval` y `walkerAmmoDropChance` |
+| El bot tuvo 1 atasco de 15 s en 6 campañas, a media rampa de un andamio del Nivel 3 (Difícil). Causa comprobada: las rampas de los andamios del Nivel 3 no tienen NavMesh, y desde ahí la ruta manda de regreso al pie. El jugador sube caminando (la prueba completa llega a las dos cajas) y las rampas del Nivel 2 sí tienen NavMesh. Un zombie podría entrar bajo la rampa si el jugador se queda a media subida: no se ha visto en juego | No se tocó: rehornear usaría los colliders simplificados y arriesga el nivel. Revisar con jugadores |
+| En Normal la pistola termina el Nivel 1 entre 0 % y 95 % con las mismas semillas, según la batería, y el bot no muere ahí salvo a propósito. La meta del GDD es de 2–4 muertes y 10–30 %. Con la barricada en pie los zombies no atacan al jugador, así que en el Nivel 1 las muertes no pueden medir la dificultad | Medir con jugadores; ajustar con `Zombies_Manager.EmergencyAmmoInterval` y `walkerAmmoDropChance` |
 | La escopeta llega a 26–29 % de las bajas en Normal, pero a 14–17 % en Fácil y en 2 de 3 corridas en Difícil. El rifle queda en 18 % en una corrida en Difícil | Medir con jugadores |
-| En Difícil la barricada bajó hasta 51 de 300 en una corrida, y en otra el bot usó 7 de sus 8 reintentos: es exigente y la ganó las 3 veces, pero con poco margen | Medir con jugadores |
+| Difícil es exigente: con la puntería normal el bot usó hasta 7 reintentos en el Nivel 3, y con peor puntería murió 10–12 veces. Ganó todas las campañas. El juego no limita los reintentos y el jefe conserva su fase | Medir con jugadores |
 | El Nivel 2 sigue pesado: 4,762 `MeshCollider` (antes 5,293), 2.99 millones de triángulos de colisión (antes 3.28) y 28 luces. La reducción no demostró una mejora de FPS. En Alta el 1 % más bajo queda en 67–89 FPS en la Mac con M5 Pro | Medir en la PC de gama media |
+| Un corredor quedó quieto más de 20 s junto a unos contenedores del Nivel 2, en 1 de 30 campañas registradas. A los 20 s `CheckTrapped` lo reubica | Sin corregir; ocurrió una sola vez |
+| En una campaña con peor puntería el bot mató al jefe sin ver la invocación de corredores: moría antes de los 20 s de fase 2 y el contador se reinicia al reintentar. No es un error, pero un jugador así no vería esa mecánica | Sin cambio; revisar con jugadores |
 | Aviso de Unity "Failed to create agent" al cargar el Nivel 3. No genera excepciones | Sin corregir |
 
 ## Pendiente
