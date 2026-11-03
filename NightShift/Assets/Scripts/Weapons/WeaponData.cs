@@ -49,7 +49,7 @@ public class WeaponData
     {
         type = WeaponType.Rifle, damage = 35f, pellets = 1, spreadAngle = 0.7f, range = 100f,
         fireRate = 9f, automatic = true, magazineSize = 30, maxReserve = 210, startReserve = 60, reloadTime = 1.8f,
-        recoilPitch = 1.1f, recoilYaw = 0.6f, shake = 0.15f, viewKick = 0.5f,
+        recoilPitch = 0.6f, recoilYaw = 0.35f, shake = 0.15f, viewKick = 0.5f,
     };
 
     public static WeaponData For(WeaponType type)

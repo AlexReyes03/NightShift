@@ -1,8 +1,8 @@
 using System.Collections;
 using UnityEngine;
 
-// Cinemática de muerte del jefe (GDD §13: "cámara fija de 5 s").
-// Crea una cámara temporal que encuadra al jefe mientras cae, con un acercamiento lento,
+// Cinemática de muerte del jefe (GDD §13: 5 s).
+// Crea una cámara temporal que se acerca lentamente y sigue al jefe mientras cae,
 // bloquea el control del jugador y al terminar restaura todo.
 // Se usa una Camera simple con interpolación (sin Cinemachine) para que sea fácil de explicar.
 public static class BossDeathCinematic

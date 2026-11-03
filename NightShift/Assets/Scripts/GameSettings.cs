@@ -61,10 +61,10 @@ public static class GameSettings
         set { PlayerPrefs.SetInt(KeyFullscreen, value ? 1 : 0); PlayerPrefs.Save(); ApplyScreen(); }
     }
 
-    // 0 = Baja, 1 = Media, 2 = Alta. Se traduce a los niveles de QualitySettings del proyecto.
+    // 0 = Baja, 1 = Media (por defecto, para llegar a 60 FPS en una PC de gama media), 2 = Alta. Se traduce a los niveles de QualitySettings del proyecto.
     public static int Quality
     {
-        get => Mathf.Clamp(PlayerPrefs.GetInt(KeyQuality, 2), 0, 2);
+        get => Mathf.Clamp(PlayerPrefs.GetInt(KeyQuality, 1), 0, 2);
         set { PlayerPrefs.SetInt(KeyQuality, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); ApplyQuality(); }
     }
 

@@ -37,13 +37,13 @@ El equipo decide quién toma cada área.
 | ¿Qué es `Time.deltaTime`? | Los segundos que tardó el cuadro anterior. Multiplicar por él hace que el movimiento dependa del tiempo y no de los FPS. Vale 0 con `Time.timeScale = 0`, por eso la pausa detiene todo lo que lo usa. |
 | ¿Cuántos niveles hay y cómo gana o pierde el jugador? | Tutorial + 3 niveles. Se pierde con vida 0. Se gana cada nivel cumpliendo sus pasos y el juego derrotando al Paciente Cero. |
 | ¿Usan URP? ¿Tienen post-procesado? | No a las dos. El proyecto usa Built-in Render Pipeline: no hay paquete URP en `Packages/manifest.json` ni pipeline asignado en `GraphicsSettings`. La iluminación nocturna es en tiempo real, con niebla y luces puntuales. |
-| ¿Cómo sabes que funciona de punta a punta? ¿Es estable? | Hay dos pruebas que solo se activan por argumento: `-nightshiftSmoke` (tutorial y Nivel 1) y `-nightshiftFull` (juego completo). Revisan el recorrido, guardan capturas y cuentan errores y excepciones del log. La última corrida guardada terminó con 0 errores en macOS. `NightShiftVerify.CheckReachability` revisa que cada objetivo sea alcanzable por NavMesh. Nada de esto sustituye las pruebas de *Limitaciones conocidas*: dilas sin que te las pregunten. |
+| ¿Cómo sabes que funciona de punta a punta? ¿Es estable? | Hay dos pruebas que solo se activan por argumento: `-nightshiftSmoke` (tutorial y Nivel 1) y `-nightshiftFull` (juego completo). Revisan el recorrido, guardan capturas y cuentan errores y excepciones del log. `-nightshiftBot` juega la campaña con teclado y ratón virtuales y daño real. La última corrida guardada terminó con 0 errores en macOS. `NightShiftVerify.CheckReachability` revisa que cada objetivo sea alcanzable por NavMesh. Nada de esto sustituye las pruebas de *Limitaciones conocidas*: dilas sin que te las pregunten. |
 
 ### Diferencias entre el GDD y el código
 
-El GDD se corrigió a la **v1.2** para que describa el juego implementado. Si el maestro tiene la **v1.1**, estos puntos no coinciden; la v1.2 ya dice lo mismo que el código.
+El GDD vigente es la **v1.3** (su sección 28 lista los cambios). Si el maestro tiene la **v1.1**, los puntos de esta tabla no coinciden; desde la v1.2 el GDD dice lo mismo que el código.
 
-| Tema | GDD v1.1 | Código y GDD v1.2 |
+| Tema | GDD v1.1 | Código y GDD v1.2 / v1.3 |
 |---|---|---|
 | Render pipeline | URP con post-procesado | Built-in, sin post-procesado. |
 | Vida al reintentar | §6 y §24: restaura la vida guardada | `CheckpointSystem.RestorePlayer` deja la vida en 100 y la armadura del checkpoint. Armas: conserva lo recogido después; munición: la mayor entre la guardada y la actual. |
@@ -52,9 +52,9 @@ El GDD se corrigió a la **v1.2** para que describa el juego implementado. Si el
 | Escopeta y rifle | No son pasos del objetivo | Pasos obligatorios del objetivo (`FlowSetup`, `Level1` y `Level2`). |
 | Cinemática | §13: cámara fija | Cámara que se acerca lentamente y sigue la caída, sin HUD ni arma. |
 
-Diferencias que siguen contra la v1.2. Si preguntan por estos puntos, di lo que realmente hace el código.
+Diferencias que siguen contra la v1.3. Si preguntan por estos puntos, di lo que realmente hace el código.
 
-| Tema | GDD v1.2 | Código |
+| Tema | GDD v1.3 | Código |
 |---|---|---|
 | Daño a la cabeza | ×2 | ×2 exacto, pero el prefab trae `multiplier` 1.5 y `HitResolver.Apply` lo compensa. |
 | Daño por dificultad | §19: daño de enemigos | Zombies, jefe y charcos de ácido lo aplican. Los barriles usan daño fijo. |
@@ -66,11 +66,14 @@ Diferencias que siguen contra la v1.2. Si preguntan por estos puntos, di lo que 
 Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 
 - **Windows:** el `.exe` compiló, pero no se ha ejecutado en Windows. Las corridas automáticas fueron en macOS.
-- **Rendimiento:** se midió con `NightShift_PerfTest` (contador propio, sin VSync, 1920×1080, calidad Ultra, 20 zombies) en una Mac con M5 Pro: Nivel 1, 489 FPS de promedio y 346 en el 1 % más bajo; Nivel 2, 173 y 84; Nivel 3, 270 y 167. Es un equipo potente, no una PC de gama media, así que la meta de 60 FPS en Windows sigue sin comprobarse, y tampoco se usó el Profiler de Unity. También se activó Prebake Collision Meshes.
-- **Jugadores:** no hay prueba externa con jugadores, así que el balance de munición y dificultad no está validado con personas.
-- **Duraciones:** falta cronometrar una partida humana. Una corrida automática a velocidad normal tardó 2:44 en el Nivel 1, 1:59 en el Nivel 2 y 1:07 en el Nivel 3, pero mata a los zombies al instante: es un tiempo mínimo, no la duración real ni lo que promete el GDD.
+- **Rendimiento:** se midió con `NightShift_PerfTest` (contador propio, sin VSync, 1920×1080, hasta 20 zombies activos, 15–17 en el Nivel 1) en una Mac con M5 Pro. Nivel 2, el más pesado: en Media (High de Unity, la calidad por defecto) dio 170–268 FPS de promedio y 55–80 en el 1 % más bajo en cuatro corridas; en Alta (Ultra), 108–159 y 33–43; en Baja (Very Low), 523–534 y 138–173. Hay cuadros aislados de hasta 137 ms en Alta. `-nightshiftQuality n` elige la calidad. Es un equipo potente, no una PC de gama media, así que la meta de 60 FPS en Windows sigue sin comprobarse, y tampoco se usó el Profiler de Unity. También se activó Prebake Collision Meshes.
+- **Jugadores:** no hay prueba externa con jugadores, así que el balance de munición y dificultad no está validado con personas. El bot indica que en la resistencia del Nivel 1 se gasta mucha munición si se dispara sin parar, y que la caja de emergencia ayuda.
+- **Duraciones:** falta cronometrar una partida humana. El bot, que juega con daño real, tardó ≈ 2:45 en el Nivel 1, 3:20–6:20 en el Nivel 2 y 2:30–4:15 en el Nivel 3. El GDD estima 3–5, 5–10 y 4–8 minutos para personas.
+- **Bot en Difícil:** en una de dos corridas agotó sus 8 reintentos contra el jefe y en la otra ganó con 3. Un atasco de 15 s en el Nivel 2 fue del bot, junto a una rampa: se comprobó aparte que un `CharacterController` del tamaño del jugador sube las cuatro rampas.
 - **Colisiones decorativas:** troncos y postes ya tienen collider (`LevelColliderSetup`); el filtro anterior buscaba "tree" y también descartaba lo que dice "street". Los alambres y cables siguen sin collider por decisión: son decorativos y bloquearlos podría cerrar rutas.
 - **Animator y combate manual:** no se revisaron de punta a punta a mano.
+
+**Qué agrega el bot:** apunta, recibe daño real y muere de verdad, así que encontró bloqueos que la prueba completa no podía ver (zombies encerrados, falta de munición). Sigue siendo un programa: no dice si el juego es cómodo, claro o divertido.
 
 **Qué no cubre la prueba completa:** camina con colisiones reales, pero no apunta. Mata zombies y baja la vida del jefe llamando a sus métodos directamente, mantiene vivo al jugador, acelera las oleadas ×4, se salta los disparos del tutorial y llama a los métodos de los menús en lugar de pulsar botones. Por eso no prueba la puntería ni la sensación de juego.
 
@@ -147,7 +150,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 - Los zombies de oleada van por el jugador o a la barricada; pierden al jugador a más de 25 m o sin camino durante 5 s.
 - Optimización: decide cada 0.2 s, cada 1 s a más de 40 m, y apaga el Animator si además no se ve.
 - `Zombies_Manager`: object pooling, máximo 20 activos, oleadas y selección de spawners.
-- Barricada del Nivel 1 con vida 300, 5 de daño por golpe y un golpe por zombie cada 2.5 s.
+- Barricada del Nivel 1 con vida 300, 2 de daño por golpe (× dificultad) y un golpe por zombie cada 2.5 s.
 
 **Conceptos clave:** `NavMeshAgent`, `SetDestination`, `CalculatePath` y `NavMeshPathStatus` · FSM · object pooling · corrutinas con `WaitForSeconds` · `Animator` y `StringToHash` · colliders por parte del cuerpo · `MaterialPropertyBlock` · `SamplePosition` y `Warp` · `NavMeshObstacle` con carve.
 
@@ -168,7 +171,9 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 11. **¿Qué es el NavMesh y cómo se genera aquí?** Es una malla de zonas caminables. `NightShiftLevelBuilder.BakeNavMesh` agrega un `NavMeshSurface` en modo Volume del tamaño de la región, usando colliders físicos. En ejecución, la reja, la cerca y los pilares usan `NavMeshObstacle` con carve para abrir o cerrar huecos sin volver a hornear.
 12. **¿Qué pasa si un zombie aparece fuera del NavMesh?** `Zombies_Manager.Spawn` usa `NavMesh.SamplePosition` a 3 m para ponerlo sobre la malla. `ResetZombie` intenta `Warp` y, si sigue fuera, registra una advertencia. `AgentReady` protege toda llamada al agente para no generar excepciones.
 13. **¿Cómo funcionan las animaciones?** El Animator recibe `Speed` para decidir entre quieto y caminar, y `MoveSpeed` para acelerar el clip y que el corredor no patine (`Zombie_Controller.SetLocomotion`). `PlayAttack` reinicia el clip si ya está atacando, para no dejar un trigger armado. **Se encontró y corrigió:** las mezclas tardaban más de 2 s y al detenerse seguía caminando en su lugar; `ZombieAnimatorSetup` dejó transiciones de 0.2 s y un regreso a quieto. Falta revisarlo a mano de punta a punta.
-14. **¿Qué hicieron para optimizar?** Pool de 20 zombies; IA a 0.2 s y 1 s; Animator apagado si está lejos y fuera de cámara; consultas `NonAlloc`; pool de partículas; ciudad recortada en `CullOutside`; sin sombras en las luces puntuales de nivel; `farClipPlane` de 250 m. Los colliders de la ciudad son estáticos: no se simulan, solo participan en consultas. Pendiente: no hay FPS medidos y las herramientas no hornean occlusion culling.
+14. **¿Qué hicieron para optimizar?** Pool de 20 zombies, creado completo al cargar (`PrewarmPool`) para no instanciar durante la oleada; IA a 0.2 s y 1 s; Animator apagado si está lejos y fuera de cámara; consultas `NonAlloc`; pool de partículas; ciudad recortada en `CullOutside`; sin sombras en las luces puntuales de nivel; `farClipPlane` de 250 m. Los colliders de la ciudad son estáticos: no se simulan, solo participan en consultas. Los FPS medidos están en *Limitaciones conocidas*. Pendiente: las herramientas no hornean occlusion culling.
+15. **¿Qué pasa si un zombie queda encerrado?** La oleada no terminaría nunca. `CheckTrapped` revisa cada zombie: si lleva 20 s casi en el mismo lugar sin poder atacar, `Zombies_Manager.RelocateTrapped` lo regresa a un punto de aparición. **Se encontró y corrigió:** el bot quedó atorado porque un punto del Nivel 2 estaba en una isla del NavMesh; se movió ese punto y se dejó esta red de seguridad.
+16. **¿Cómo daña un zombie a la barricada?** En `UpdateIdle`, al iniciar el golpe, programa el daño 0.5 s después y llama a `Object_Hitbox.StrikeFrom`; `Strike` permite un golpe por zombie cada 2.5 s. **Se encontró y corrigió:** el daño dependía de que la mano chocara con el collider; en una corrida, dos zombies pasaron casi media hora junto a la barricada y apenas bajó. Al hacer el golpe confiable se bajó de 5 a 2 de daño, porque con 5 caía demasiado rápido.
 
 ---
 
@@ -179,7 +184,8 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 **Qué hace**
 - `LevelDirector` ejecuta los pasos de cada nivel en una corrutina y actualiza objetivo y radio.
 - `EndGameController` decide derrota, victoria de nivel y victoria final.
-- Checkpoints en memoria; reintentar no recarga la escena.
+- Checkpoints en memoria: los de los marcadores y uno automático al cumplir cada paso del objetivo; reintentar no recarga la escena.
+- En el Nivel 2 los generadores piden el rifle y la reja roja pide tarjeta y los 3 generadores encendidos.
 - Guardado de progreso en JSON y de dificultad en PlayerPrefs (y en el JSON, para **Continuar**).
 - Interacción con E por Raycast y una clase base abstracta (`Interactable`).
 - Objetos con la regla "si está al máximo, no se consume".
@@ -203,6 +209,8 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 11. **¿Cómo evitas gastar un botiquín con la vida llena?** `Heal`/`AddArmor`/`AddAmmo` devuelven `false` si ya está al máximo. `Pickup.TryCollect` solo destruye el objeto si `Apply` devuelve `true`; si no, muestra un aviso. `OnTriggerStay` reintenta cada 0.5 s por si recibes daño encima.
 12. **¿Cómo se aplica la dificultad y qué afecta?** `Difficulty` guarda el modo en PlayerPrefs y expone multiplicadores: Fácil ×0.75 vida y daño, ×1.5 munición; Difícil ×1.25 vida, ×1.5 daño, ×0.75 munición. Los usan `Zombie_Controller` (vida y daño), `BossController` (vida en `Activate`, daño en `DamagePlayer`), `AcidPool` (daño) y `Pickup` (munición, con mínimo 1). Los barriles no. **Continuar** la recupera con `SaveSystem.ApplySavedDifficulty`.
 13. **¿Cómo se cruza la barricada para buscar las llaves?** Al terminar la resistencia, `LevelDirector.HoldOut` llama a `Object_Hitbox.OpenPassage`, que apaga sus colliders, su obstáculo y su barra de vida. **Se encontró y corrigió:** si la barricada seguía en pie, su collider cerraba el paso a las llaves y a la escopeta. `passageOpen` evita que se vuelva a cerrar al reintentar.
+14. **¿Qué pasa si me quedo sin balas?** Queda el golpe V y, si hay zombies vivos y te quedan menos de 6 balas en total, `Zombies_Manager.UpdateEmergencyAmmo` crea una caja de pistola cerca de ti, una a la vez y cada 12 s como máximo; `PickupFactory.PointNearPlayer` revisa con NavMesh y `Linecast` que puedas llegar. Contra el jefe, `BossController.UpdateAmmoSupply` hace lo mismo con el rifle. **Se encontró y corrigió:** con la barricada en pie, el golpe V no alcanzaba a los zombies del otro lado y sin balas la partida se atoraba.
+15. **¿Puedo saltar la barricada?** No mientras resiste: mide 1.35 m y el jugador alcanza 1.4 m, así que `Object_Hitbox.KeepPlayerBehind` lo regresa a su lado si queda encima o detrás. El botín, mientras resiste, siempre cae de este lado (`Zombie_Controller.ReachableDropPoint`).
 
 ---
 
@@ -224,9 +232,9 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 
 **Preguntas probables**
 
-1. **¿Cómo se actualiza el HUD?** `GameHUD` se suscribe en `OnEnable` y se desuscribe en `OnDisable`. Solo el temporizador, las bajas y los restantes se consultan en `Update`, y el texto solo se reescribe si el valor cambió.
+1. **¿Cómo se actualiza el HUD?** `GameHUD` se suscribe en `OnEnable` y se desuscribe en `OnDisable`. Solo el temporizador, las bajas y los zombies vivos se consultan en `Update`, y el texto solo se reescribe si el valor cambió.
 2. **¿Por qué desuscribirse?** El evento es estático y conservaría la referencia a un objeto destruido; al lanzarse, llamaría a un método de un objeto que ya no existe. `GameEvents.Clear` solo corre al entrar a Play (`ResetOnPlay`), así que no reemplaza la desuscripción.
-3. **¿Cómo funciona la pausa?** `Pause_Menu.SetPaused`: `timeScale` a 0, `AudioListener.pause`, `InputEnabled = false` y cursor libre. Guarda el input previo en `inputBeforePause`, para no devolver el control durante la cinemática del jefe. `OnDestroy` restaura `timeScale` para no dejar congelada la siguiente escena.
+3. **¿Cómo funciona la pausa?** `Pause_Menu.SetPaused`: `timeScale` a 0, `AudioListener.pause`, `InputEnabled = false` y cursor libre. Guarda el input previo en `inputBeforePause` y lo devuelve al reanudar. Durante la cinemática del jefe no entra en juego, porque `BossDeathCinematic` desactiva `Pause_Menu`, igual que `EndGameController` en las pantallas de fin. `Pause_Menu.IsPaused` distingue la pausa de esas pantallas, que también congelan el juego: lo usan `GameSfx` para el clip de pausa y `GameHUD` para esconderse detrás del menú. Al perder el foco (`OnApplicationFocus`) se pausa solo. `OnDestroy` restaura `timeScale` para no dejar congelada la siguiente escena.
 4. **¿Por qué la UI sigue funcionando en pausa?** Porque usa tiempo sin escala: `unscaledDeltaTime` y `WaitForSecondsRealtime`, por ejemplo en `GameHUD.Fade`. La música y los clics usan `ignoreListenerPause`, así que se oyen con el juego detenido; la música baja al 40 % (`pausedVolumeFactor`).
 5. **¿Cómo sabe el indicador de daño de dónde viene el golpe?** `HudDamageIndicator.Flash` pasa la dirección del atacante al espacio local de la cámara y usa el producto punto contra cada borde. La viñeta se apaga en 0.5 s.
 6. **¿Cómo cambia la música a combate?** `Zombie_Controller` lanza `ChasingCountChanged`; también cuentan los que golpean la barricada. Con ≥ 3 entra a combate; regresa cuando hay ≤ 1 durante 4 s, una histéresis que evita que parpadee (`MusicManager.Update`). El crossfade usa dos fuentes y `MoveTowards` (`UpdateVolumes`).
@@ -234,7 +242,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 8. **¿Cómo van sincronizadas las capas del jefe?** Arrancan en el mismo instante de audio con `PlayScheduled(dspTime + 0.1)` y siempre suenan; la fase solo cambia cuáles tienen volumen (`StartBossLayers` y `UpdateVolumes`).
 9. **¿Por qué un pool de `AudioSource`?** Para no crear objetos en cada disparo. `GameSfx` crea 10 fuentes 2D y 12 3D; `Take` toma una libre o reutiliza la siguiente en turno. El pool 3D usa `spatialBlend = 1` para oír de dónde viene un sonido, y hay 0.6 s entre gritos de alerta para que no griten todos a la vez. Ningún sistema conoce a `GameSfx`: solo lanzan eventos.
 10. **¿Por qué `GameSfx` se suscribe en `Start` y no en `OnEnable`?** `Start` corre después de todos los `Awake` y `OnEnable`, lo que protege frente a un `GameEvents.Clear()` durante la carga. Hoy `Clear` solo se llama al entrar a Play, así que es una medida defensiva, no una necesidad.
-11. **¿Qué controla el deslizador de efectos?** `GameSettings.SfxVolume` multiplica el volumen en `GameSfx`, `UIAudio`, `PlayerFootsteps`, `AmbientSoundscape`, las voces de zombies y del jefe, y los sonidos de radio y pausa. **Se encontró y corrigió:** la estática de radio, los sonidos de pausa, los pasos, el ambiente y los botones lo ignoraban.
+11. **¿Qué controla el deslizador de efectos?** `GameSettings.SfxVolume` multiplica el volumen en `GameSfx`, `UIAudio`, `PlayerFootsteps`, `AmbientSoundscape`, las voces de zombies y del jefe, y los sonidos de radio y pausa. Las fuentes `Environment` y `Radio_Start`, y las del ambiente, llevan `SfxVolumeBinder`: lo agrega `AmbientSoundscape` al iniciar y aplica `base * SfxVolume` en cada `Update`, así que el cambio se oye en vivo. No cubre lo que ya se lanzó con `PlayOneShot` desde otras fuentes: esos sonidos cortos conservan su volumen hasta terminar. **Se encontró y corrigió:** la estática de radio, los sonidos de pausa, los pasos, el ambiente y los botones lo ignoraban; después, con EFECTOS en 0 % todavía sonaban `Environment` y `Radio_Start`.
 12. **¿Qué pasa con el HUD al morir y reintentar?** En las pantallas de fin, `GameHUD`, `ViewmodelCamera` y `CrosshairSpread` escuchan `GameEnded` y se ocultan para no encimarse con los botones. Al reintentar, `PlayerRespawned` vuelve a mostrar HUD y arma, y regresa la música a exploración; la mira revisa en su `Update` que el jugador ya esté vivo. **Se encontró y corrigió:** tras reintentar se quedaba sin mira y con la música de derrota, y en las pantallas de fin el HUD y el arma se encimaban con los botones.
 13. **¿Qué pasa en el HUD al recoger munición de otra arma?** `GameHUD.OnAmmo` ignora el evento si no es del arma equipada. **Se encontró y corrigió:** el HUD cambiaba de nombre y de munición, como si hubieras cambiado de arma.
 
@@ -252,7 +260,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 - `NightShiftLevelBuilder` genera los niveles 2 y 3 a partir de la ciudad de demo de Synty.
 - Verificación, revisión de alcance y pruebas automáticas.
 
-**Conceptos clave:** FSM con `enterState` y temporizadores · fases monotónicas · `agent.Move` vs. `SetDestination` · `OverlapSphere` · `Invoke` · `Mathf.Lerp` para atenuar daño · scripts de editor (`MenuItem`, `EditorSceneManager`) · idempotencia · horneado de NavMesh · `-executeMethod` y argumentos de línea de comandos.
+**Conceptos clave:** FSM con `EnterState` y temporizadores · fases monotónicas · `agent.Move` vs. `SetDestination` · `OverlapSphere` · `Invoke` · `Mathf.Lerp` para atenuar daño · scripts de editor (`MenuItem`, `EditorSceneManager`) · idempotencia · horneado de NavMesh · `-executeMethod` y argumentos de línea de comandos.
 
 **Cubre:** GDD §9, §10, §13, §20, §23, §26, §27. Rúbrica: Nivel y progresión; Diseño del escenario 3D; IA / Navegación; Build y estabilidad; sobresalientes (jefe con fases, cinemática).
 
@@ -270,7 +278,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 10. **¿Cómo funciona la cinemática?** `BossDeathCinematic.Play` es una corrutina estática: crea una cámara, copia los ajustes de la principal, la apaga, oculta la cámara del arma y los Canvas, y bloquea el input. Prueba 8 ángulos con `Linecast` para no quedar tapada e interpola 5 s con `SmoothStep`; al final restaura todo. Después `DeathSequence` lanza `jefe_derrotado`. Durante la muerte, `BossController.Die` apaga el daño al jugador, mata a los corredores y borra los charcos.
 11. **¿Cómo se construyeron los niveles 2 y 3?** `NightShiftLevelBuilder.Build` copia la ciudad de demo, recorta lo que queda fuera de la zona, la hace de noche, agrega colliders y muros invisibles, hornea el NavMesh, coloca al jugador y los marcadores. `Snap` mueve cada marcador al punto más cercano alcanzable a pie.
 12. **¿Cómo evitan que se salten la reja del Nivel 2?** **Se encontró y corrigió, al poner la prueba a caminar:** la reja de 12 m dejaba huecos de 1.6 m, se rodeaba por la montaña y la playa, y la zona de salida quedaba debajo del puente, de modo que cruzarlo por arriba no contaba. `PlayerSetup` ensanchó la reja a 15 m y agrega `MakePerimeterFence` con carve; `FlowSetup` hizo la `ExitZone` tan ancha y alta como el puente. `CheckGateBlocks` falla si con la reja cerrada existe camino a la salida.
-13. **¿Por qué el NavMesh tiene radio 0.4?** El jugador mide 0.35 de radio. **Se encontró y corrigió:** con 0.2 salían pasillos por donde el agente pasaba pero el jugador no cabía. Se cambió en `NavMeshAreas.asset` y `NightShiftVerify.RebakeNivel2` volvió a hornear el Nivel 2. Solo se volvió a hornear ese nivel.
+13. **¿Por qué el NavMesh tiene radio 0.45?** El jugador mide 0.35 de radio. **Se encontró y corrigió:** con 0.2 salían pasillos por donde el agente pasaba pero el jugador no cabía, y con 0.4 el bot aún se atoraba entre unos barriles. Se cambió en `NavMeshAreas.asset` y `LevelPolishSetup.Rebake` volvió a hornear los tres niveles.
 14. **¿Qué hace la prueba completa y cómo no afecta al juego normal?** Solo se activa si existe `-nightshiftFull` (`NightShift_FullRunTest.Boot`). `WalkTo` camina con `CharacterController.Move` siguiendo el NavMesh, con colisiones reales. `ExerciseWeapon` dispara y recarga cada arma recogida, y hay reintento en el Nivel 1 y contra el jefe. Cierra con código 0 si no hubo errores. Si no logra llegar caminando, lo registra como falla y solo entonces se teletransporta para seguir. Límites: ver *Limitaciones conocidas*.
 
 ---
@@ -295,9 +303,9 @@ El Nivel 3 va primero porque **Nueva partida** borra el guardado que permite lle
 | 3:30–5:00 | Nivel 1: barricada, oleada, hitmarker, recarga, culatazo con V, recoger munición. | Pooling, oleadas, HUD por eventos y por qué los zombies golpean la barricada aunque les dispares. |
 
 **Cuidados**
-- **El jefe no despierta al acercarte hasta terminar las 2 oleadas.** Si no alcanza el tiempo, dispárale desde lejos: el primer impacto solo lo despierta. Las oleadas siguen corriendo.
+- **El jefe no despierta al acercarte hasta terminar las 2 oleadas.** Terminarlas antes es la ruta normal. Si no alcanza el tiempo, puedes dispararle desde lejos, porque el primer impacto solo lo despierta, pero tiene consecuencias: pelearás contra él con las oleadas corriendo, y matarlo no termina el nivel, porque aún hay que eliminar esas oleadas.
 - **Para morir rápido:** deja que el jefe te golpee. Un barril a tu lado también sirve: quita casi toda la vida (100 de daño, menos al alejarte). Al reintentar, una oleada a medias empieza de nuevo.
 - **No muestres la derrota en el Nivel 1:** mientras la barricada esté en pie, los zombies no atacan al jugador, y hacerla caer toma demasiado tiempo.
 - **HAS SOBREVIVIDO** requiere eliminar las 2 oleadas del Nivel 3 además del jefe, así que quizá no alcance el tiempo: muestra esa pantalla en el video.
-- **No presiones Esc durante la cinemática del jefe:** los Canvas están ocultos, y el menú de pausa no se vería.
+- **Esc no hace nada durante la cinemática del jefe:** `BossDeathCinematic` desactiva `Pause_Menu` hasta que termina, así que no parece un fallo si alguien lo prueba.
 - **Plan B:** si falla la build, usa el video. En el editor se puede abrir la escena de un nivel y presionar Play, pero sin guardado se empieza solo con pistola.

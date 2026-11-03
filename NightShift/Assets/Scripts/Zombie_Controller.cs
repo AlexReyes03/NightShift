@@ -63,7 +63,7 @@ public class Zombie_Controller : MonoBehaviour
 
     [Header("Golpes y botín")]
     public float knockbackDuration = 0.25f;
-    [Range(0f, 1f)] public float walkerAmmoDropChance = 0.3f; // "ocasionalmente suelta munición de pistola"
+    [Range(0f, 1f)] public float walkerAmmoDropChance = 0.2f; // "ocasionalmente suelta munición de pistola"
     public float deathDelay = 3f;            // tiempo de la animación de muerte antes de volver al pool
 
     [Header("Audio")]
@@ -87,6 +87,8 @@ public class Zombie_Controller : MonoBehaviour
     bool provoked;              // el jugador le hizo daño (o es un tanque que ya lo vio): no lo suelta
     bool lastHitHeadshot;
     bool countedAsChaser;
+    const float BarricadeStrikeDelay = 0.5f;
+    float barricadeStrikeAt;    // momento en que el golpe en curso daña la barricada (0 = ninguno)
     bool faceGoal;              // girar hacia el objetivo mientras está quieto golpeando
     Vector3 lastKnownPlayerPos;
     float normalVoiceVolume = 1f;
@@ -109,6 +111,9 @@ public class Zombie_Controller : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { Kills = 0; chasingCount = 0; }
 
+    // Avisa el conteo actual. Lo usa Zombies_Manager al reintentar, porque OnDisable baja el conteo sin evento.
+    public static void NotifyChasingCount() => GameEvents.RaiseChasingCountChanged(chasingCount);
+
     void Awake()
     {
         if (!agent) agent = GetComponent<NavMeshAgent>();
@@ -128,6 +133,7 @@ public class Zombie_Controller : MonoBehaviour
     {
         // Al desactivarse (pool o cambio de escena) deja de contar como perseguidor.
         // No se lanza el evento: en un cambio de escena los que escuchan ya podrían no existir.
+        // Al reintentar lo lanza Zombies_Manager con NotifyChasingCount, cuando ya recicló a todos.
         if (countedAsChaser) { countedAsChaser = false; chasingCount--; }
     }
 
@@ -166,7 +172,7 @@ public class Zombie_Controller : MonoBehaviour
     }
 
     // Diferencia visual sin crear materiales: escala y colores con MaterialPropertyBlock.
-    // El shader de los zombies Synty usa _BloodColor y _EmissiveColor (ojos); _BaseColor es por si se cambia a URP Lit.
+    // El shader de los zombies Synty usa _BloodColor y _EmissiveColor (ojos); _BaseColor se ignora si el shader no la tiene.
     void ApplyLook()
     {
         float scale = type == ZombieType.Tanque ? 1.3f : type == ZombieType.Corredor ? 0.95f : 1f;
@@ -215,12 +221,37 @@ public class Zombie_Controller : MonoBehaviour
         animator.SetFloat(MoveSpeedParam, Mathf.Max(0.5f, speed / 2f));
     }
 
-    // Si ya está en el clip de ataque lo reinicia; así el trigger no queda armado para después.
+    // Si ya está en el clip de ataque lo reinicia con una mezcla corta, sin salto de pose;
+    // así el trigger tampoco queda armado para después.
     void PlayAttack()
     {
         if (!animator) return;
-        if (animator.GetCurrentAnimatorStateInfo(0).IsTag("Attack")) animator.Play(animator.GetCurrentAnimatorStateInfo(0).fullPathHash, 0, 0f);
+        AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+        if (info.IsTag("Attack")) animator.CrossFade(info.fullPathHash, 0.1f, 0, 0f);
         else animator.SetTrigger(AttackParam);
+    }
+
+    // Red de seguridad: un zombie encerrado dejaría sin cumplir "elimina a los restantes" y la partida no avanzaría.
+    // Si lleva 20 s casi en el mismo lugar sin poder atacar, regresa a otro punto de aparición.
+    const float TrappedSeconds = 20f;
+    Vector3 trappedAnchor;
+    float trappedSince;
+
+    void CheckTrapped(float dist)
+    {
+        bool waitingOnPurpose = HasBarricadeGoal || !PlayerAlive || state == State.Attack || dist <= stats.attackRange + 0.5f;
+        if (waitingOnPurpose || (transform.position - trappedAnchor).sqrMagnitude > 4f)
+        {
+            trappedAnchor = transform.position;
+            trappedSince = Time.time;
+            return;
+        }
+        if (Time.time - trappedSince < TrappedSeconds || !zombies_Manager || !AgentReady) return;
+        trappedSince = Time.time;
+        zombies_Manager.RelocateTrapped(this);
+        trappedAnchor = transform.position;
+        provoked = true;
+        StartChase();
     }
 
     void TickAI()
@@ -231,6 +262,7 @@ public class Zombie_Controller : MonoBehaviour
 
         float dist = PlayerAlive ? Vector3.Distance(transform.position, player.position) : float.MaxValue;
         UpdateLod(dist);
+        CheckTrapped(dist);
 
         switch (state)
         {
@@ -262,13 +294,19 @@ public class Zombie_Controller : MonoBehaviour
         bool arrived = d <= stats.attackRange + 0.3f || (d < 3f && ReachedDestination());
         if (!arrived) { MoveTo(target.position); return; }
 
-        // Junto a la barricada: se detiene y la golpea. El daño lo hace el collider "Zombie_Hit" de la mano
-        // (lo activa la animación de ataque y Object_Hitbox lo detecta al chocar).
+        // Junto a la barricada: se detiene y la golpea. El daño se aplica a la mitad del golpe; Object_Hitbox
+        // cuenta uno solo por zombie aunque además choque la mano (collider "Zombie_Hit").
         Stop();
         faceGoal = true;
+        if (barricadeStrikeAt > 0f && Time.time >= barricadeStrikeAt)
+        {
+            barricadeStrikeAt = 0f;
+            if (Object_Hitbox.Main) Object_Hitbox.Main.StrikeFrom(this);
+        }
         if (Time.time >= nextAttackTime)
         {
             nextAttackTime = Time.time + stats.attackCooldown;
+            barricadeStrikeAt = Time.time + BarricadeStrikeDelay;
             PlayAttack();
         }
     }
@@ -457,8 +495,7 @@ public class Zombie_Controller : MonoBehaviour
         // Así el jugador puede defenderla desde atrás; cuando cae, todos van por él (ForcedOnPlayer).
         if (HasBarricadeGoal) return false;
         if (ForcedOnPlayer) return true;
-        // Lo detecta si está dentro del radio Y hay un camino completo por el NavMesh hasta él
-        // (en el Nivel 1, si el jugador está detrás de la barricada no hay camino y siguen golpeándola).
+        // Lo detecta si está dentro del radio Y hay un camino completo por el NavMesh hasta él.
         return dist <= stats.detectionRadius && PathToPlayerComplete();
     }
 
@@ -588,11 +625,14 @@ public class Zombie_Controller : MonoBehaviour
         Provoke();
     }
 
-    // Recibir daño hace que persiga al jugador aunque esté lejos o en la barricada.
+    // Recibir daño hace que persiga al jugador aunque esté lejos. Con la barricada en pie sigue golpeándola
+    // (entrar a Persigue solo lo regresaría en el siguiente tick y repetiría la alerta), pero ya queda
+    // provocado para cuando caiga.
     void Provoke()
     {
         provoked = true;
         if (!player) ResolvePlayer();
+        if (HasBarricadeGoal) return;
         if (PlayerAlive && state != State.Chase && state != State.Attack && state != State.Charge) StartChase();
     }
 
@@ -610,7 +650,8 @@ public class Zombie_Controller : MonoBehaviour
         StartCoroutine(BackToPoolAfterDeath());
     }
 
-    // Fin de la partida (Zombies_Manager): mueren todos sin contar como bajas ni volver al pool.
+    // Barrido del helicóptero o muerte del jefe: cae sin contar como baja ni soltar botín.
+    // No vuelve solo al pool: quien lo llama decide (StopEndlessWave lo recicla a los 3 s).
     public void End_Die()
     {
         if (IsDead) return;
@@ -641,9 +682,23 @@ public class Zombie_Controller : MonoBehaviour
     void DropLoot()
     {
         if (type == ZombieType.Tanque)
-            PickupFactory.Spawn(PickupKind.Botiquin, WeaponType.Pistola, transform.position);
+            PickupFactory.Spawn(PickupKind.Botiquin, WeaponType.Pistola, ReachableDropPoint());
         else if (type == ZombieType.Caminante && Random.value < walkerAmmoDropChance)
-            PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, transform.position);
+            PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, ReachableDropPoint());
+    }
+
+    // El botín debe poder recogerse: si muere donde el jugador no llega (al otro lado de la barricada),
+    // cae cerca del jugador en vez de perderse.
+    Vector3 ReachableDropPoint()
+    {
+        if (!player) ResolvePlayer();
+        if (!player) return transform.position;
+        if (!NavMesh.SamplePosition(player.position, out var from, 3f, NavMesh.AllAreas)) return transform.position;
+        var path = new NavMeshPath();
+        // Con la barricada en pie el NavMesh sí pasa, pero el jugador no: su botín cae de este lado.
+        if (!Object_Hitbox.BarricadeStanding && NavMesh.CalculatePath(from.position, transform.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
+            return transform.position;
+        return PickupFactory.PointNearPlayer(player);
     }
 
     IEnumerator BackToPoolAfterDeath()
@@ -658,6 +713,7 @@ public class Zombie_Controller : MonoBehaviour
     {
         StopAllCoroutines();
         ApplyType(); // vida, velocidad y aspecto del tipo actual
+        barricadeStrikeAt = 0f;
 
         SetState(State.Idle);
         provoked = false;

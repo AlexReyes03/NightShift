@@ -58,6 +58,13 @@ public static class ZombieAnimatorSetup
             t.duration = 0.2f;
         }
 
+        // Toda transición dura 0.2 s reales: el ataque y la muerte deben verse de inmediato.
+        foreach (var t in sm.states.SelectMany(s => s.state.transitions).Concat(sm.anyStateTransitions))
+        {
+            t.hasFixedDuration = true;
+            t.duration = 0.2f;
+        }
+
         EditorUtility.SetDirty(ac);
         AssetDatabase.SaveAssets();
     }

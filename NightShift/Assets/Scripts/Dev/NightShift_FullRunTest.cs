@@ -159,6 +159,12 @@ public class NightShift_FullRunTest : MonoBehaviour
             case StepKind.SobrevivirOleadas:
             case StepKind.Resistir:
                 KillSomeZombies();
+                // Una sola vez: este paso se revisa en cada vuelta del recorrido y el nivel 2 y 3 no tienen barricada.
+                if (!barricadeCrossingTested && Object_Hitbox.BarricadeStanding)
+                {
+                    barricadeCrossingTested = true;
+                    yield return TestBarricadeCrossing();
+                }
                 break;
             case StepKind.Recolectar:
                 KillSomeZombies();
@@ -236,6 +242,7 @@ public class NightShift_FullRunTest : MonoBehaviour
     {
         bossRetryTested = true;
         var hp = PlayerHealth.Instance;
+        hp.damageEnabled = true;
         hp.TakeDamage(9999f, boss.transform.position);
         yield return new WaitForSecondsRealtime(3f);
         var end = FindFirstObjectByType<EndGameController>();
@@ -248,7 +255,59 @@ public class NightShift_FullRunTest : MonoBehaviour
         yield return Shot("jefe_reintento");
     }
 
-    bool bossShots, bossRetryTested;
+    // Mientras resiste, la barricada no se puede cruzar: encima de ella o del otro lado, el jugador regresa a su lado.
+    IEnumerator TestBarricadeCrossing()
+    {
+        var barricade = Object_Hitbox.Main;
+        var wall = barricade ? barricade.GetComponent<BoxCollider>() : null;
+        var cc = PlayerHealth.Instance ? PlayerHealth.Instance.GetComponent<CharacterController>() : null;
+        if (!wall || !cc) { Log("FALLA: sin barricada o sin CharacterController para la prueba de cruce"); yield break; }
+        Vector3 start = cc.transform.position;
+        float side = Mathf.Sign(wall.transform.InverseTransformPoint(start).z - wall.center.z);
+        foreach (float z in new[] { 0f, -side * 1.5f })
+        {
+            cc.enabled = false;
+            cc.transform.position = wall.transform.TransformPoint(new Vector3(wall.center.x, wall.center.y + wall.size.y * 0.5f + 0.1f, wall.center.z + z));
+            cc.enabled = true;
+            yield return new WaitForSecondsRealtime(0.2f);
+            float now = wall.transform.InverseTransformPoint(cc.transform.position).z - wall.center.z;
+            Log($"Barricada: colocado a {z:0.0} m de su centro, terminó a {now:0.00} m");
+            if (now * side < wall.size.z * 0.5f) Log("FALLA: el jugador cruzó la barricada");
+        }
+        cc.enabled = false;
+        cc.transform.position = start;
+        cc.enabled = true;
+    }
+
+    // Dos barriles junto al jefe: el primero explota, el otro le sigue en cadena y el jefe recibe daño.
+    IEnumerator TestBarrels(BossController boss)
+    {
+        var barrels = FindObjectsByType<ExplosiveBarrel>(FindObjectsSortMode.None);
+        if (barrels.Length < 2) { Log("FALLA: faltan barriles en la arena"); yield break; }
+        Vector3 pos0 = barrels[0].transform.position, pos1 = barrels[1].transform.position;
+        barrels[0].transform.position = boss.transform.position + Vector3.right * 1.5f;
+        barrels[1].transform.position = boss.transform.position + Vector3.right * 3f;
+        Physics.SyncTransforms();
+        float before = boss.Health;
+        barrels[0].TakeDamage(1f, barrels[0].transform.position, Vector3.up);
+        yield return new WaitForSeconds(1f);
+        Log($"Barriles: 1.º {barrels[0].IsExploded}, en cadena {barrels[1].IsExploded}, jefe {before:0} → {boss.Health:0}");
+        if (!barrels[0].IsExploded) Log("FALLA: el barril no explotó al recibir daño");
+        if (!barrels[1].IsExploded) Log("FALLA: la reacción en cadena no ocurrió");
+        if (boss.Health >= before) Log("FALLA: la explosión no dañó al jefe");
+        barrels[0].transform.position = pos0;
+        barrels[1].transform.position = pos1;
+    }
+
+    bool bossShots, bossRetryTested, barrelsTested, barricadeCrossingTested;
+
+    // Mientras ruge es inmune: el daño de la prueba se perdería.
+    static IEnumerator WaitRoarEnd(BossController boss)
+    {
+        float limit = Time.realtimeSinceStartup + 6f;
+        while (boss.State == BossController.BossState.Rugido && Time.realtimeSinceStartup < limit) yield return null;
+    }
+
     IEnumerator FightBoss()
     {
         var boss = FindFirstObjectByType<BossController>();
@@ -263,16 +322,21 @@ public class NightShift_FullRunTest : MonoBehaviour
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("jefe_fase1");
         }
-        // Mientras ruge es inmune: se espera a que termine.
-        float rugido = Time.realtimeSinceStartup + 6f;
-        while (boss.State == BossController.BossState.Rugido && Time.realtimeSinceStartup < rugido) yield return null;
+        // La prueba revisa fases y barriles, no la supervivencia: el jugador no recibe daño durante la pelea
+        // (las muertes y reintentos contra el jefe los cubre el bot).
+        if (PlayerHealth.Instance) PlayerHealth.Instance.damageEnabled = false;
+        yield return WaitRoarEnd(boss);
         // Baja la vida por fases para ver cada una.
+        if (!barrelsTested) { barrelsTested = true; yield return TestBarrels(boss); }
+        yield return WaitRoarEnd(boss);
         boss.ApplyDamage(boss.MaxHealth * 0.45f, false);
         yield return new WaitForSecondsRealtime(1.5f);
         if (!bossShots) { bossShots = true; yield return Shot("jefe_fase2"); }
+        yield return WaitRoarEnd(boss);
         boss.ApplyDamage(boss.MaxHealth * 0.4f, true);
         yield return new WaitForSecondsRealtime(1.5f);
         yield return Shot("jefe_fase3");
+        yield return WaitRoarEnd(boss);
         boss.ApplyDamage(boss.MaxHealth, true);
         yield return new WaitForSecondsRealtime(2f);
         yield return Shot("jefe_cinematica");

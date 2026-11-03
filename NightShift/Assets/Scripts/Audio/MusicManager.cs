@@ -14,8 +14,8 @@ using UnityEngine.SceneManagement;
 //   Victoria / Derrota → al terminar la partida (GameEnded / PlayerDied). No se repiten.
 //
 // Los cambios se hacen por crossfade: cada fuente tiene un volumen "objetivo" y en Update se
-// acerca a él poco a poco. El volumen general lo controla AudioListener.volume (GameSettings),
-// por eso aquí sólo hay un nivel de mezcla de la música, no otra opción de volumen.
+// acerca a él poco a poco. El volumen general lo controla AudioListener.volume (GameSettings);
+// la mezcla de aquí se multiplica por GameSettings.MusicVolume (deslizador MÚSICA).
 public class MusicManager : MonoBehaviour
 {
     public enum MusicContext { Ninguna, Menu, Exploracion, Combate, Jefe, Victoria, Derrota }

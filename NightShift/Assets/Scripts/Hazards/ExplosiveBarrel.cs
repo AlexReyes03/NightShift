@@ -46,7 +46,7 @@ public class ExplosiveBarrel : MonoBehaviour, IDamageable
         foreach (var rend in model.GetComponentsInChildren<Renderer>(true))
         {
             rend.GetPropertyBlock(block);
-            block.SetColor("_BaseColor", tint); // URP Lit
+            block.SetColor("_BaseColor", tint); // modelos con shader tipo Lit
             block.SetColor("_Color", tint);     // shaders tipo Standard
             rend.SetPropertyBlock(block);
         }

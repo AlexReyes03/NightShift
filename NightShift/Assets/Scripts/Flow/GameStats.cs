@@ -10,7 +10,7 @@ public class GameStats : MonoBehaviour
     public int Kills { get; private set; }
     public int Shots { get; private set; }
     public int Hits { get; private set; }
-    public int Headshots { get; private set; }    // bajas con disparo a la cabeza
+    public int Headshots { get; private set; }    // disparos que dieron en la cabeza
     public int Deaths { get; private set; }
 
     bool running = true;
@@ -48,12 +48,12 @@ public class GameStats : MonoBehaviour
     public void ResumeClock() => running = true;
 
     void OnShotFired(WeaponType w) => Shots++;
-    void OnShotHit(bool headshot) => Hits++;
     void OnPlayerDied() => Deaths++;
+    void OnZombieKilled(ZombieType t, bool headshot) => Kills++;
 
-    void OnZombieKilled(ZombieType t, bool headshot)
+    void OnShotHit(bool headshot)
     {
-        Kills++;
+        Hits++;
         if (headshot) Headshots++;
     }
 

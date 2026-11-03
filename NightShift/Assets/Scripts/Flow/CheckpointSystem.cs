@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 // recogidos y los spawners agotados se conservan solos (el mundo no se reinicia), y aquí solo hace falta
 // guardar el estado del jugador: posición, vida, armadura, armas y munición.
 // Lo que sí se deshace al reintentar: las oleadas que estaban a medias (Zombies_Manager.ResetForCheckpoint).
+// Se captura al cruzar un trigger Checkpoint y, de forma automática, al completar cada paso (LevelDirector.RunSteps).
 public static class CheckpointSystem
 {
     public class Snapshot
@@ -20,8 +21,8 @@ public static class CheckpointSystem
         public float armor;
         public bool hasWeapons;
         public WeaponManager.State weapons;
-        public bool[] clearedWaves;   // oleadas agotadas al pasar por el checkpoint
-        public int objectiveStep;     // paso del objetivo al pasar por el checkpoint
+        public bool[] clearedWaves;   // oleadas agotadas al capturar
+        public int objectiveStep;     // paso del objetivo desde el que se reintenta
         public float barricadeHealth = -1f; // vida de la barricada (Nivel 1); -1 = no hay
     }
 

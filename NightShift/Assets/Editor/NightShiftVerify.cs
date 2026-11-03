@@ -43,7 +43,7 @@ public static class NightShiftVerify
         if (Application.isBatchMode && s.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
-    // Vuelve a hornear el NavMesh del Nivel 2 con el radio actual del agente (0.4 m: el jugador mide 0.35 m;
+    // Vuelve a hornear el NavMesh del Nivel 2 con el radio actual del agente (0.45 m: el jugador mide 0.35 m;
     // con 0.2 m salían pasillos por donde el jugador no cabe). La reja se apaga para que no quede
     // horneada como pared: en juego la bloquea su NavMeshObstacle, que se quita al abrirla.
     [MenuItem("NightShift/Rebake Nivel 2")]
@@ -88,6 +88,8 @@ public static class NightShiftVerify
                         if (UnityEngine.AI.NavMesh.SamplePosition(t.position + side, out var sh, 2.5f, UnityEngine.AI.NavMesh.AllAreas)
                             && UnityEngine.AI.NavMesh.CalculatePath(startHit.position, sh.position, UnityEngine.AI.NavMesh.AllAreas, navPath)
                             && navPath.status == UnityEngine.AI.NavMeshPathStatus.PathComplete) { probe = sh.position; break; }
+                // La salida del Nivel 2 está sobre el puente: su marcador queda abajo, en el suelo.
+                if (t.name == "Marker_Exit" && path.Contains("Nivel_2")) probe = new Vector3(-125.5f, 6f, 1f);
                 if (!UnityEngine.AI.NavMesh.SamplePosition(probe, out var goal, 2.5f, UnityEngine.AI.NavMesh.AllAreas))
                     status = "SIN NAVMESH CERCA";
                 else
@@ -100,6 +102,77 @@ public static class NightShiftVerify
                 Debug.Log($"[Reach] {Path.GetFileNameWithoutExtension(path)} {t.name} {t.position} → {status}");
             }
         }
+    }
+
+    // ¿Cada spawner tiene camino al jugador o a la barricada? Un zombie sin camino se queda quieto y bloquea "sala cerrada".
+    // Revisa los spawnPoints de Zombies_Manager y los Marker_Spawn_*; los marcadores sin usar solo avisan.
+    // No ve los NavMeshObstacle (reja, barricada): esos solo recortan el NavMesh en juego.
+    // Batch: -executeMethod NightShiftVerify.CheckSpawnerReachability  (código de salida 0 = todos llegan, 1 = alguno no)
+    [MenuItem("NightShift/Check Spawner Reachability")]
+    public static void CheckSpawnerReachability()
+    {
+        string[] levels = { "Assets/Scenes/Nivel_Game.unity", "Assets/Scenes/Nivel_2.unity", "Assets/Scenes/Nivel_3.unity" };
+        int total = 0, failures = 0;
+        foreach (var path in levels)
+        {
+            string level = Path.GetFileNameWithoutExtension(path);
+            if (!File.Exists(path)) { Debug.LogError($"[Spawn] {path}: no existe"); failures++; continue; }
+            var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            var player = scene.GetRootGameObjects().FirstOrDefault(g => g.name == "Player");
+            if (!player) { Debug.LogError($"[Spawn] {level}: sin Player"); failures++; continue; }
+            var manager = Object.FindFirstObjectByType<Zombies_Manager>(FindObjectsInactive.Include);
+            if (!manager) { Debug.LogError($"[Spawn] {level}: sin Zombies_Manager"); failures++; continue; }
+
+            var used = (manager.spawnPoints ?? new Transform[0]).Where(t => t).Distinct().ToList();
+            var markers = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                                .Where(t => t.name.StartsWith("Marker_Spawn") && !used.Contains(t)).ToList();
+            if (used.Count == 0) { Debug.LogError($"[Spawn] {level}: Zombies_Manager no tiene spawnPoints"); failures++; }
+
+            // Metas válidas: el jugador y, si hay, los puntos de la barricada (Nivel 1).
+            var goals = new System.Collections.Generic.List<(string name, Vector3 pos)> { ("jugador", player.transform.position) };
+            foreach (var t in manager.targets ?? new Transform[0])
+                if (t) goals.Add(("barricada " + t.name, t.position));
+
+            var navPath = new UnityEngine.AI.NavMeshPath();
+            foreach (var t in used.Concat(markers).OrderBy(t => t.name))
+            {
+                bool isUsed = used.Contains(t);
+                total++;
+                string status = "SIN CAMINO";
+                bool ok = false;
+                // Mismo radio con el que Zombies_Manager pega a los zombies al NavMesh.
+                if (!UnityEngine.AI.NavMesh.SamplePosition(t.position, out var start, 3f, UnityEngine.AI.NavMesh.AllAreas))
+                    status = "SIN NAVMESH CERCA";
+                else
+                    foreach (var goal in goals)
+                    {
+                        if (!UnityEngine.AI.NavMesh.SamplePosition(goal.pos, out var end, 3f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                        UnityEngine.AI.NavMesh.CalculatePath(start.position, end.position, UnityEngine.AI.NavMesh.AllAreas, navPath);
+                        if (navPath.status != UnityEngine.AI.NavMeshPathStatus.PathComplete) continue;
+                        float len = 0f;
+                        for (int i = 1; i < navPath.corners.Length; i++) len += Vector3.Distance(navPath.corners[i - 1], navPath.corners[i]);
+                        status = $"ok → {goal.name} ({len:0} m)";
+                        ok = true;
+                        break;
+                    }
+
+                string line = $"[Spawn] {level} {t.name} {t.position}{(isUsed ? "" : " (sin usar)")} → {status}";
+                if (ok) Debug.Log(line);
+                else if (isUsed) { Debug.LogError(line); failures++; }
+                else Debug.LogWarning(line);
+            }
+        }
+        if (total == 0) failures++;
+        Debug.Log($"[Spawn] Resultado: {total} spawners revisados, {failures} problemas");
+        if (Application.isBatchMode) EditorApplication.Exit(failures == 0 ? 0 : 1);
+    }
+
+    // Juega la campaña con NightShift_BotPlay dentro del editor. El bot cierra el editor al terminar.
+    // Batch: -executeMethod NightShiftVerify.RunBot -nightshiftBot <carpeta>  (sin -quit)
+    public static void RunBot()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/Nivel_Title.unity", OpenSceneMode.Single);
+        EditorApplication.EnterPlaymode();
     }
 
     // Mapa de alcance: vista aérea con cada punto del NavMesh en verde (se llega desde el inicio) o rojo (no se llega).

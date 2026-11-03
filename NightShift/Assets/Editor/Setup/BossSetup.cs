@@ -376,7 +376,7 @@ public static class BossSetup
 
     // ------------------------------------------------------------------ Utilidades
 
-    // Copia del material por defecto (URP Lit) con emisión; se guarda dentro de la escena.
+    // Copia del material del modelo con emisión; se guarda dentro de la escena.
     static Material MakeEmissive(Material source, string name, Color baseColor, Color emission)
     {
         if (!source) return null;

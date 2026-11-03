@@ -10,12 +10,15 @@ public class Pause_Menu : MonoBehaviour
     public GameObject optionsPanel;   // panel de opciones dentro de la pausa
     public string titleScene = "Nivel_Title";
 
+    // Solo el menú de pausa: las pantallas de fin también congelan el juego, pero sin esto activo.
+    public static bool IsPaused { get; private set; }
+
     bool paused;
     bool inputBeforePause = true;
 
     void Start()
     {
-        if (panel) panel.SetActive(false);
+        if (panel && !paused) panel.SetActive(false);
     }
 
     void Update()
@@ -34,13 +37,31 @@ public class Pause_Menu : MonoBehaviour
             FPS_PlayerController.LockCursor(true);
     }
 
+    // Al perder el foco (Alt-Tab) se pausa solo. Este componente está apagado en las pantallas de fin
+    // y en la cinemática del jefe, pero Unity puede avisar igual: por eso se revisa isActiveAndEnabled.
+    void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus || paused || !isActiveAndEnabled || IsAutomatedRun()) return;
+        SetPaused(true);
+    }
+
+    // Las pruebas automáticas corren sin foco y no deben quedarse congeladas.
+    static bool IsAutomatedRun()
+    {
+        if (Application.isBatchMode) return true;
+        foreach (string arg in System.Environment.GetCommandLineArgs())
+            if (arg.StartsWith("-nightshift", System.StringComparison.Ordinal)) return true;
+        return false;
+    }
+
     public void SetPaused(bool value)
     {
         if (value && !paused) inputBeforePause = FPS_PlayerController.InputEnabled;
         paused = value;
+        IsPaused = value;
         Time.timeScale = paused ? 0f : 1f;
         AudioListener.pause = paused;
-        // Al reanudar se respeta el bloqueo de la cinemática del jefe.
+        // Al reanudar el input vuelve a como estaba antes de la pausa.
         FPS_PlayerController.InputEnabled = !paused && inputBeforePause;
         FPS_PlayerController.LockCursor(!paused);
         if (panel) panel.SetActive(paused);
@@ -96,5 +117,6 @@ public class Pause_Menu : MonoBehaviour
         // Nunca dejar el juego congelado al cambiar de escena.
         Time.timeScale = 1f;
         AudioListener.pause = false;
+        IsPaused = false;
     }
 }

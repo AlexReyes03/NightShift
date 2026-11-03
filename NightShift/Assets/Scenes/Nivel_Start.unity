@@ -1187,8 +1187,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: CONTROLES
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
+  m_sharedMaterial: {fileID: 268815506115992050, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -2900,8 +2900,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -4434,8 +4434,8 @@ MonoBehaviour:
   m_text: "Dispara 6 veces al <b>Target</b> que tienes enfrente y despu\xE9s a la
     puerta de <b>SALIDA</b>."
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5205,10 +5205,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: INSTRUCIONES
+  m_text: INSTRUCCIONES
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
+  m_sharedMaterial: {fileID: 268815506115992050, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5471,10 +5471,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ESCAPE
+  m_text: NIGHT SHIFT
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
+  m_sharedMaterial: {fileID: 268815506115992050, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -7748,8 +7748,8 @@ MonoBehaviour:
   m_text: "<b>WASD</b>: caminar  \xB7  <b>SHIFT</b>: correr  \xB7  <b>ESPACIO</b>:
     saltar  \xB7  <b>ESC</b>: pausa"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -14008,8 +14008,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -14910,12 +14910,12 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Tienes que escapar de la zona, sal de la habitaci\xF3n y pide ayuda por
-    radio, mientras esperas una horda de zombies intentar\xE1n cruzar la barricada
-    para atraparte, dispara a la cabeza y al cuerpo para acabar con ellos."
+  m_text: "Tienes que escapar de la zona: sal de la habitaci\xF3n y pide ayuda por
+    radio. Mientras esperas, una horda de zombies intentar\xE1 cruzar la barricada
+    para atraparte; dispara a la cabeza y al cuerpo para acabar con ellos."
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -16215,10 +16215,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "<b>RAT\xD3N</b>: apuntar con la mira   \xB7   <b>CLIC IZQUIERDO</b>: disparar"
+  m_text: "<b>RAT\xD3N</b>: apuntar con la mira   \xB7   <b>CLIC IZQUIERDO</b>: disparar\n<b>R</b>:
+    recargar   \xB7   <b>E</b>: usar   \xB7   <b>V</b>: golpe   \xB7   <b>1/2/3</b>: armas"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
+  m_sharedMaterial: {fileID: -7022566826001572982, guid: a513ace3d1ac249f09e5c42f5ceb440b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -16791,10 +16792,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ESCAPE
+  m_text: NIGHT SHIFT
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
-  m_sharedMaterial: {fileID: 3152936001207115577, guid: e6e4b326a5313ec42a40fde019772748, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
+  m_sharedMaterial: {fileID: 268815506115992050, guid: 6f54d3f77b917442da8ace014d289912, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

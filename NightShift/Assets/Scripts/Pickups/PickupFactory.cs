@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 // Crea objetos recogibles en tiempo de juego (lo que sueltan los zombies, GDD §12 "Recompensa").
 // Guarda los modelos Synty que asigna PlayerSetup; si no existe en la escena, Spawn usa primitivas.
@@ -35,6 +36,25 @@ public class PickupFactory : MonoBehaviour
         }
         else pickup.lifetime = 30f;
         return pickup;
+    }
+
+    // Punto cercano al jugador que puede alcanzar a pie y sin nada de por medio (ni la barricada).
+    public static Vector3 PointNearPlayer(Transform player)
+    {
+        if (!NavMesh.SamplePosition(player.position, out var from, 3f, NavMesh.AllAreas)) return player.position;
+        var path = new NavMeshPath();
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(1.5f, 3.5f);
+            Vector3 candidate = from.position + new Vector3(ring.x, 0f, ring.y);
+            if (NavMesh.SamplePosition(candidate, out var hit, 1.5f, NavMesh.AllAreas)
+                && NavMesh.CalculatePath(from.position, hit.position, NavMesh.AllAreas, path)
+                && path.status == NavMeshPathStatus.PathComplete
+                && !Physics.Linecast(player.position + Vector3.up, hit.position + Vector3.up * 0.5f, ~0, QueryTriggerInteraction.Ignore)
+                && !Physics.CheckSphere(hit.position + Vector3.up * 0.8f, 0.6f, ~0, QueryTriggerInteraction.Ignore)) // no pegada a un obstáculo
+                return hit.position;
+        }
+        return player.position; // sin sitio libre: a sus pies, se recoge de inmediato
     }
 
     public GameObject ModelFor(PickupKind kind, WeaponType ammoType)

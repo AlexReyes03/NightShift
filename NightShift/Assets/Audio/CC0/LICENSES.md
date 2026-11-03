@@ -54,8 +54,22 @@ La carpeta `Herramientas~` termina en `~`, así que Unity la ignora (no entra al
 | `Ambiente/AMB_Goteo_1..2.wav` | Gotas de agua con eco. |
 | `Ambiente/AMB_Alarma_Lejana.wav` | Alarma de dos tonos muy filtrada y con reverb (suena lejos). |
 
-## Audio original del proyecto que también se usa (fuera de esta carpeta)
+## Origen por confirmar (fuera de esta carpeta)
 
-`Assets/Audio/SFX_Radio_Static_1.wav` (estática al llegar un mensaje de radio),
-`Assets/Audio/Audio_Player_ Extraccion.wav` y `Audio_Heli_2Min.wav` (radio al empezar la extracción del Nivel 1),
-`Assets/Audio/SFX_Environment_1.mp3` (ambiente del Nivel 3).
+Estos clips de `Assets/Audio/` **no son parte del CC0 de arriba**. Están desde el commit inicial del repositorio
+(`6b9b6f5`, 2026-09-30), que no registra autor ni licencia, y los archivos tampoco traen esos datos
+(solo marcas del codificador, como LAME o Lavf). El equipo debe confirmar de dónde salieron.
+
+| Archivo | Dónde está asignado | Origen | Licencia |
+|---|---|---|---|
+| `Audio_Start.wav` | `Nivel_Game` (`Radio_Start`) | Por confirmar | Por confirmar |
+| `Audio_Player_ Extraccion.wav`, `Audio_Heli_2Min.wav`, `Audio_Heli_Fail.wav`, `Audio_Heli_Success.wav` | `Nivel_Game` | Por confirmar | Por confirmar |
+| `SFX_Environment_1.mp3` | `Nivel_3` | Por confirmar | Por confirmar |
+| `SFX_Environment_2.mp3` | `Nivel_Start`, `Nivel_Game` (`Environment`) | Por confirmar | Por confirmar |
+| `SFX_Radio_Static_1.wav` | `Nivel_Start`, `Nivel_Game`, `Nivel_2`, `Nivel_3` | Por confirmar | Por confirmar |
+| `SFX_Revolver_Shoot_1.wav` | `Player_FPS.prefab`, `Nivel_Start`, `Nivel_Game`, `Nivel_2`, `Nivel_3` | Por confirmar | Por confirmar |
+| `SFX_Zombie_1.mp3`, `SFX_Zombie_2.mp3`, `SFX_Zombie_3.mp3` | Prefabs `Zombie_1` a `Zombie_10` | Por confirmar | Por confirmar |
+| `SFX_Zombie_Death_1.mp3` | Prefabs `Zombie_1` a `Zombie_10` | Por confirmar | Por confirmar |
+| `Audio_Heli_1Min.wav` | Sin asignar en escenas ni prefabs | Por confirmar | Por confirmar |
+
+`Nivel_2.unity` es binaria: se revisó buscando el GUID de cada clip en el archivo, no leyendo sus campos.

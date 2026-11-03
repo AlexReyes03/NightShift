@@ -11,7 +11,7 @@ Marco Reyes, guardia del turno de noche, sobrevive a un brote zombie en Valle Gr
 | **Nivel 2 · Distrito Central** (`Nivel_2`) | Rifle de asalto al inicio. Activar 3 generadores (cada uno atrae una oleada), conseguir la tarjeta roja, abrir la reja y cruzar el puente. |
 | **Nivel 3 · Laboratorio Helix** (`Nivel_3`) | 2 oleadas con tanques y el jefe final **Paciente Cero** (3 fases, barriles explosivos, pilares y charcos de ácido). |
 
-Incluye menú principal (Continuar / Nueva partida con dificultad / Opciones / Créditos / Salir), pausa, checkpoints, guardado en JSON, HUD dinámico, música por contexto y pantallas de derrota y victoria. El documento de diseño es el GDD v1.2; la documentación técnica está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** y la guía para la defensa individual en **[docs/DEFENSA.md](docs/DEFENSA.md)**.
+Incluye menú principal (Continuar / Nueva partida con dificultad / Opciones / Créditos / Salir), pausa, checkpoints, guardado en JSON, HUD dinámico, música por contexto y pantallas de derrota y victoria. El documento de diseño es el GDD v1.2; la documentación técnica está en **[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md)** y la guía para la defensa individual en **[docs/DEFENSA.md](docs/DEFENSA.md)** y el guion de la prueba con jugadores en **[docs/PRUEBA_JUGADORES.md](docs/PRUEBA_JUGADORES.md)**.
 
 ## Equipo — NightShift Studio
 
@@ -75,16 +75,17 @@ Los ejecutables **no están en git** (`Builds/` está en `.gitignore`). Se compi
 ├── docs/
 │   ├── ARQUITECTURA.md       documentación técnica (escenas, sistemas, eventos, herramientas)
 │   ├── DEFENSA.md            guía para la defensa individual
+│   ├── PRUEBA_JUGADORES.md   guion y plantilla de la prueba con jugadores
 │   └── branding/             logo de NightShift Studio (.svg)
 └── NightShift/               proyecto de Unity
     ├── Assets/
     │   ├── Scenes/           Nivel_Title, Nivel_Start, Nivel_Game, Nivel_2, Nivel_3
     │   ├── Scripts/          código del juego (Core, Player, Weapons, Flow, UI, Audio, Boss, Hazards, ...)
     │   ├── Editor/           herramientas del menú NightShift (niveles, conversión, UI, verificación)
-    │   ├── Prefabs/          Player_FPS, Zombie_0…10, Canvas_Vida
-    │   ├── Audio/            audio original + CC0/ (efectos Kenney/OpenGameArt y música del equipo)
+    │   ├── Prefabs/          Player_FPS, Zombie_0…10, Canvas_Vida, Video_Create
+    │   ├── Audio/            audio del proyecto + CC0/ (efectos Kenney/OpenGameArt y música del equipo)
     │   ├── Models/           Synty POLYGON Apocalypse, Zombies y Particle FX
-    │   ├── Fonts/            TurnoDeNoche/ (UI) y NightShiftStudio/ (logo)
+    │   ├── Fonts/            TurnoDeNoche/ (UI), NightShiftStudio/ (logo), Jolly_Lodger/ y Zombie/
     │   └── Img/              logo, ícono y fondo del menú
     ├── Packages/
     └── ProjectSettings/
@@ -100,8 +101,11 @@ No se suben: `Library/`, `Temp/`, `Logs/`, `obj/`, `UserSettings/`, `Builds/`, `
 | Bebas Neue, Barlow Condensed (UI) | `Assets/Fonts/TurnoDeNoche/` | SIL Open Font License (OFL) |
 | Creepster (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | OFL |
 | Irish Grover (logo del estudio) | `Assets/Fonts/NightShiftStudio/` | Apache 2.0 |
+| Jolly Lodger (solo en textos inactivos del Nivel 1) | `Assets/Fonts/Jolly_Lodger/` | Por confirmar: el repositorio no incluye su licencia |
+| Curse of the Zombie (sin usar en escenas de texto ni prefabs) | `Assets/Fonts/Zombie/` | Por confirmar: el repositorio no incluye su licencia |
 | Efectos de sonido | `Assets/Audio/CC0/` | CC0 — Kenney.nl y OpenGameArt; detalle por archivo en `Assets/Audio/CC0/LICENSES.md` |
 | Música (menú, exploración, combate, jefe en 3 capas, victoria, derrota) | `Assets/Audio/CC0/Musica/` | Generada por el equipo (`Herramientas~/gen_music.py`), publicada como CC0 |
+| Audio del proyecto (voces de radio, ambiente, zombies, disparo de respaldo) | `Assets/Audio/` | Por confirmar: está desde el commit inicial, sin autor ni licencia registrados; lista en `Assets/Audio/CC0/LICENSES.md` |
 | Logo de NightShift Studio | `Assets/Img/Logo/`, `docs/branding/` | Propio del equipo |
 
 ## Flujo de trabajo del equipo

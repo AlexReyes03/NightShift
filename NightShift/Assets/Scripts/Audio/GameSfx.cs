@@ -323,7 +323,7 @@ public class GameSfx : MonoBehaviour
         }
     }
 
-    // Nivel 1: al empezar la fase de extracción suenan las voces de radio originales
+    // Nivel 1: al empezar la fase de extracción suenan las voces de radio del paquete de audio
     // (el jugador pide extracción y el helicóptero responde). Sólo una vez por nivel.
     void PlayExtractionRadio()
     {
@@ -390,10 +390,11 @@ public class GameSfx : MonoBehaviour
 
     // ---------------------------------------------------------------- pausa
 
-    // Pause_Menu pone AudioListener.pause = true. No hay evento de pausa, así que lo detectamos aquí.
+    // No hay evento de pausa, así que lo detectamos aquí. AudioListener.pause no sirve para esto:
+    // las pantallas de fin también lo activan, y ahí no debe sonar el clip de pausa.
     void Update()
     {
-        bool paused = AudioListener.pause;
+        bool paused = Pause_Menu.IsPaused;
         if (paused == wasPaused) return;
         wasPaused = paused;
         AudioClip clip = paused ? pauseClip : resumeClip;

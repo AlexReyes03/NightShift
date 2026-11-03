@@ -30,7 +30,7 @@ Se hace una sola vez, antes de la sesión.
 NightShift.exe -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -nightshiftPerf resultados_fps
 ```
 
-La prueba abre los tres niveles, lanza las oleadas sin intervención y se cierra sola en unos 2 minutos. El archivo queda en `resultados_fps/perf_report.txt`. Copia aquí el modelo del equipo y los resultados:
+La prueba abre los tres niveles, lanza las oleadas sin intervención y se cierra sola en unos 2 minutos. Para medir otra calidad, agrega `-nightshiftQuality 3` (Media) o `-nightshiftQuality 0` (Baja). El archivo queda en `resultados_fps/perf_report.txt`. Copia aquí el modelo del equipo y los resultados:
 
 | Equipo | Nivel | FPS promedio | 1 % más bajo | Peor cuadro |
 |---|---|---|---|---|

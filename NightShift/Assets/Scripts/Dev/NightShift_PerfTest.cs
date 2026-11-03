@@ -36,6 +36,8 @@ public class NightShift_PerfTest : MonoBehaviour
         {
             SceneManager.LoadScene(scene);
             yield return new WaitForSecondsRealtime(4f);
+            int quality = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-nightshiftQuality");
+            if (quality >= 0 && int.TryParse(System.Environment.GetCommandLineArgs()[quality + 1], out int level)) QualitySettings.SetQualityLevel(level, true);
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             Log($"--- {scene} · {Screen.width}x{Screen.height} · calidad {QualitySettings.names[QualitySettings.GetQualityLevel()]}");

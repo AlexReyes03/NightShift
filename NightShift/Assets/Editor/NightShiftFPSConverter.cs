@@ -309,7 +309,7 @@ public static class NightShiftFPSConverter
             t.fontSizeMax = maxSize;
             EditorUtility.SetDirty(t);
         }
-        Row(aim, 20f, 80f, "<b>RATÓN</b>: apuntar con la mira   ·   <b>CLIC IZQUIERDO</b>: disparar", 34f);
+        Row(aim, 20f, 80f, "<b>RATÓN</b>: apuntar con la mira   ·   <b>CLIC IZQUIERDO</b>: disparar\n<b>R</b>: recargar  ·  <b>E</b>: usar  ·  <b>V</b>: golpe  ·  <b>1/2/3</b>: armas", 34f);
         Row(move, -55f, 60f, "<b>WASD</b>: caminar  ·  <b>SHIFT</b>: correr  ·  <b>ESPACIO</b>: saltar  ·  <b>ESC</b>: pausa", 28f);
         Row(goal, -130f, 70f, "Dispara 6 veces al <b>Target</b> que tienes enfrente y después a la puerta de <b>SALIDA</b>.", 28f);
     }

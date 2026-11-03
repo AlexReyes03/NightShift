@@ -19,18 +19,23 @@ public class AmbientSoundscape : MonoBehaviour
     public float minDistance = 8f;
     public float maxDistance = 20f;
 
+    // Fuentes con Play On Awake que ya vienen en las escenas y también obedecen a EFECTOS.
+    static readonly string[] SceneSources = { "Environment", "Radio_Start" };
+
     AudioSource loopSource;
     AudioSource oneShotSource;
     float nextTime;
 
     void Awake()
     {
+        BindSceneSources();
+
         if (loopClip)
         {
             loopSource = gameObject.AddComponent<AudioSource>();
             loopSource.clip = loopClip;
             loopSource.loop = true;
-            loopSource.volume = loopVolume * GameSettings.SfxVolume;
+            SfxVolumeBinder.Bind(loopSource, loopVolume);
             loopSource.spatialBlend = 0f;
             loopSource.playOnAwake = false;
             loopSource.Play();
@@ -46,8 +51,17 @@ public class AmbientSoundscape : MonoBehaviour
         oneShotSource.minDistance = 3f;
         oneShotSource.maxDistance = maxDistance + 15f;
         oneShotSource.dopplerLevel = 0f;
+        SfxVolumeBinder.Bind(oneShotSource, 1f);
 
         ScheduleNext();
+    }
+
+    // El volumen que trae la escena se conserva como base.
+    static void BindSceneSources()
+    {
+        foreach (var source in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (System.Array.IndexOf(SceneSources, source.gameObject.name) >= 0)
+                SfxVolumeBinder.Bind(source, source.volume);
     }
 
     void ScheduleNext() => nextTime = Time.time + Random.Range(minInterval, maxInterval);
@@ -67,6 +81,6 @@ public class AmbientSoundscape : MonoBehaviour
 
         oneShotSource.transform.position = pos;
         oneShotSource.pitch = Random.Range(0.85f, 1.1f);
-        oneShotSource.PlayOneShot(randomClips[Random.Range(0, randomClips.Length)], randomVolume * GameSettings.SfxVolume);
+        oneShotSource.PlayOneShot(randomClips[Random.Range(0, randomClips.Length)], randomVolume);
     }
 }

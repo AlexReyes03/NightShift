@@ -5,12 +5,13 @@ using UnityEngine.UI;
 
 // HUD dinámico de la partida (GDD §16). Se construye por código al iniciar, dentro del Canvas donde está
 // este componente (FlowSetup lo crea con sortingOrder 90, debajo de la pausa). Todo se actualiza por
-// GameEvents; lo único que se consulta cada cuadro es el temporizador, los zombies restantes y las bajas.
+// GameEvents; lo único que se consulta cada cuadro es el temporizador, los zombies vivos y las bajas.
 //
-//  Arriba izq.: nivel, objetivo, oleada / restantes / bajas       Arriba centro: barra del jefe o temporizador
+//  Arriba izq.: nivel, objetivo, oleada / vivos / bajas            Arriba centro: barra del jefe o temporizador
 //  Arriba der.: radio de la Dra. Sosa                              Centro: hitmarker, avisos (oleada, checkpoint)
 //  Abajo izq.: armadura (si > 0) y vida                            Abajo der.: arma, munición, RECARGANDO
 //  Abajo centro: mensaje de interacción                            Bordes: indicador de daño
+//  Sobre el mundo: marcador del objetivo pendiente (ObjectiveMarker)
 public class GameHUD : MonoBehaviour
 {
     [Header("Fuentes (las asigna FlowSetup)")]
@@ -45,6 +46,15 @@ public class GameHUD : MonoBehaviour
     int waveNumber, waveTotal;
     WeaponType currentWeapon = WeaponType.Pistola;
     Coroutine bannerRoutine, noticeRoutine;
+    float bannerUntil;                 // hasta cuándo se ve el aviso grande (tiempo sin escala)
+    CanvasGroup hudGroup;
+    bool hiddenByEnd, shownPaused;
+    RectTransform bossRect, bossBarRect;
+    float shownCanvasWidth = -1f;
+
+    const float BossMaxWidth = 640f;
+    const float BossMinWidth = 240f;
+    const float BossSideMargin = 620f; // 40 de margen + 560 del panel de objetivo o radio + 20 de aire
 
     void Awake() => Build();
 
@@ -92,10 +102,20 @@ public class GameHUD : MonoBehaviour
 
     void SetHudVisible(bool on)
     {
-        var group = GetComponent<CanvasGroup>();
-        if (!group) group = gameObject.AddComponent<CanvasGroup>();
-        group.alpha = on ? 1f : 0f;
+        hiddenByEnd = !on;
+        ApplyHudAlpha();
         if (!on && radio) radio.ClearQueue();
+    }
+
+    // Se esconde en las pantallas de fin y detrás del menú de pausa (avisos incluidos).
+    void ApplyHudAlpha()
+    {
+        if (!hudGroup)
+        {
+            hudGroup = GetComponent<CanvasGroup>();
+            if (!hudGroup) hudGroup = gameObject.AddComponent<CanvasGroup>();
+        }
+        hudGroup.alpha = hiddenByEnd || shownPaused ? 0f : 1f;
     }
 
     void Start()
@@ -112,10 +132,48 @@ public class GameHUD : MonoBehaviour
             if (!string.IsNullOrEmpty(director.ObjectiveText)) OnObjective(director.ObjectiveText);
             ShowBanner(director.levelTitle, director.levelSubtitle, 3.5f);
         }
+        LabelBarricadeBar();
+    }
+
+    // La barra de la barricada es un Slider en el mundo creado por Object_Hitbox en su Awake.
+    // La etiqueta va dentro: aparece y desaparece junto con la barra.
+    void LabelBarricadeBar()
+    {
+        var barricade = Object_Hitbox.Main;
+        var slider = barricade ? barricade.GetComponentInChildren<Slider>(true) : null;
+        if (!slider) return;
+
+        int layer = slider.gameObject.layer;
+        var box = UIFactory.CreateImage("Etiqueta_Barricada", slider.transform, panel);
+        UIFactory.Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 18f), new Vector2(84f, 18f));
+        box.gameObject.layer = layer;
+        var label = UIFactory.CreateText("Texto", box.transform, "BARRICADA", titleFont, 15f, white, TextAlignmentOptions.Center);
+        UIFactory.Stretch(label.rectTransform);
+        label.gameObject.layer = layer;
+        label.characterSpacing = 2f;
+
+        // Texto en el mundo: si el Canvas da la espalda al jugador se leería al revés.
+        Camera cam = Camera.main;
+        Transform bar = slider.transform;
+        if (cam && Vector3.Dot(bar.forward, bar.position - cam.transform.position) < 0f)
+            box.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
     }
 
     void Update()
     {
+        if (Pause_Menu.IsPaused != shownPaused)
+        {
+            shownPaused = Pause_Menu.IsPaused;
+            ApplyHudAlpha();
+        }
+
+        float canvasWidth = ((RectTransform)transform).rect.width;
+        if (canvasWidth != shownCanvasWidth)
+        {
+            shownCanvasWidth = canvasWidth;
+            FitBossBar(canvasWidth);
+        }
+
         // Vida baja: parpadeo rojo.
         bool low = health > 0f && health < lowHealth;
         Color hc = low ? Color.Lerp(white, accent, Mathf.PingPong(Time.unscaledTime * 4f, 1f)) : white;
@@ -133,7 +191,7 @@ public class GameHUD : MonoBehaviour
             timerText.color = secs <= 10 ? accent : white;
         }
 
-        // Bajas y zombies restantes.
+        // Bajas y zombies vivos.
         int kills = GameStats.Instance ? GameStats.Instance.Kills : 0;
         int alive = Zombies_Manager.Instance ? Zombies_Manager.Instance.AliveCount : 0;
         if (kills != shownKills || alive != shownAlive)
@@ -212,16 +270,26 @@ public class GameHUD : MonoBehaviour
         bossText.text = $"PACIENTE CERO  <color=#{ColorUtility.ToHtmlStringRGB(grey)}>· FASE {Mathf.Max(1, phase)}</color>";
     }
 
+    // Espera a que termine el aviso grande para no encimarse con "NIVEL 1".
     void OnCheckpoint(string id)
     {
         if (noticeRoutine != null) StopCoroutine(noticeRoutine);
-        noticeRoutine = StartCoroutine(Fade(noticeGroup, 2.5f));
+        noticeRoutine = StartCoroutine(Fade(noticeGroup, 2.5f, bannerUntil));
+    }
+
+    // A 16:10 y 4:3 el Canvas es más angosto: la barra usa solo el hueco entre los paneles de arriba.
+    void FitBossBar(float canvasWidth)
+    {
+        float width = Mathf.Clamp(canvasWidth - 2f * BossSideMargin, BossMinWidth, BossMaxWidth);
+        bossRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        bossBarRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        bossText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
     }
 
     void UpdateWaveText()
     {
         string w = waveTotal > 0 ? $"OLEADA  <color=#{ColorUtility.ToHtmlStringRGB(white)}>{waveNumber}/{waveTotal}</color>     " : "";
-        waveText.text = $"{w}RESTANTES  <color=#{ColorUtility.ToHtmlStringRGB(white)}>{shownAlive}</color>";
+        waveText.text = $"{w}VIVOS  <color=#{ColorUtility.ToHtmlStringRGB(white)}>{shownAlive}</color>";
     }
 
     static string WeaponName(WeaponType w) => w switch
@@ -239,10 +307,12 @@ public class GameHUD : MonoBehaviour
         bannerSub.text = sub;
         if (bannerRoutine != null) StopCoroutine(bannerRoutine);
         bannerRoutine = StartCoroutine(Fade(bannerGroup, seconds));
+        bannerUntil = Time.unscaledTime + 0.25f + seconds + 0.5f; // entrada + visible + salida de Fade
     }
 
-    static IEnumerator Fade(CanvasGroup g, float seconds)
+    static IEnumerator Fade(CanvasGroup g, float seconds, float startAt = 0f)
     {
+        while (Time.unscaledTime < startAt) yield return null;
         for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime * 4f) { g.alpha = t; yield return null; }
         g.alpha = 1f;
         yield return new WaitForSecondsRealtime(seconds);
@@ -263,6 +333,7 @@ public class GameHUD : MonoBehaviour
         BuildObjective(root);
         BuildTop(root);
         BuildCenter(root);
+        ObjectiveMarker.Create(root, titleFont);
         BuildInteract(root);
         radio = HudRadio.Create(root, titleFont, bodyFont, toxic);
     }
@@ -348,13 +419,19 @@ public class GameHUD : MonoBehaviour
     void BuildTop(RectTransform root)
     {
         var boss = UIFactory.CreateRect("Jefe", root);
-        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(640f, 70f));
+        UIFactory.Place(boss, new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(BossMaxWidth, 70f));
         bossGroup = boss.gameObject;
+        bossRect = boss;
         bossText = UIFactory.CreateText("Nombre", boss, "PACIENTE CERO", titleFont, 34f, white, TextAlignmentOptions.Center);
-        UIFactory.Place(bossText.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(640f, 38f));
+        UIFactory.Place(bossText.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(BossMaxWidth, 38f));
         bossText.characterSpacing = 6f;
+        bossText.textWrappingMode = TextWrappingModes.NoWrap;
+        bossText.enableAutoSizing = true;   // en la barra angosta el nombre y la fase deben caber en un renglón
+        bossText.fontSizeMin = 20f;
+        bossText.fontSizeMax = 34f;
         var bb = UIFactory.CreateBar("Barra", boss, UIFactory.WithAlpha(Color.black, 0.6f), accent, out bossFill);
-        UIFactory.Place(bb, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(640f, 18f));
+        UIFactory.Place(bb, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(BossMaxWidth, 18f));
+        bossBarRect = bb;
         bossGroup.SetActive(false);
 
         var timer = UIFactory.CreateRect("Temporizador", root);
@@ -387,7 +464,7 @@ public class GameHUD : MonoBehaviour
         UIFactory.Place(bannerSub.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1000f, 40f));
 
         var notice = UIFactory.CreateRect("Checkpoint", root);
-        UIFactory.Place(notice, new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(600f, 44f));
+        UIFactory.Place(notice, new Vector2(0.5f, 0.5f), new Vector2(0f, 100f), new Vector2(600f, 44f));
         noticeGroup = notice.gameObject.AddComponent<CanvasGroup>();
         noticeGroup.alpha = 0f;
         noticeGroup.blocksRaycasts = false;

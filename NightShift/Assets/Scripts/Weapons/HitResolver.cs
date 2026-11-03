@@ -12,7 +12,7 @@ public static class HitResolver
 
     public struct Result
     {
-        public bool hitEnemy;   // le pegó a un zombie u otro objetivo dañable
+        public bool hitEnemy;   // le pegó a un zombie o al jefe (cuenta para la precisión; un barril no)
         public bool headshot;   // fue a la cabeza
     }
 
@@ -54,8 +54,9 @@ public static class HitResolver
         if (target != null && !(target is Object_Hitbox))
         {
             target.TakeDamage(damage, point, normal);
-            result.hitEnemy = true;
-            result.headshot = canHeadshot && col.name.Contains("Head");
+            result.hitEnemy = !(target is ExplosiveBarrel);
+            result.headshot = result.hitEnemy && canHeadshot
+                              && (col.name.Contains("Head") || (target is BossHitbox bossPart && bossPart.isHead));
         }
 
         // Sangre para el jefe (componentes "Boss..."), humo para todo lo demás.

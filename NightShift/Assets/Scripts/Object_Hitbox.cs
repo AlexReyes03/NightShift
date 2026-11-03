@@ -13,7 +13,7 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
 
     public float maxHealth = 100f;
     public float multiplier = 1f;
-    public float zombieHitDamage = 5f;      // daño por cada golpe de un zombie
+    public float zombieHitDamage = 2f;      // daño por cada golpe de un zombie
     public float hitCooldownPerZombie = 2.5f; // un mismo zombie no puede dañarla más seguido (una animación = un golpe)
     readonly System.Collections.Generic.Dictionary<int, float> lastHitTime = new System.Collections.Generic.Dictionary<int, float>();
     GameObject healthBarInstance;
@@ -56,6 +56,43 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetCount() => standingCount = 0;
 
+    // Mientras resiste no se puede cruzar de un salto: mide 1.35 m y el jugador alcanza 1.4 m
+    // (salto de 1 m + escalón de 0.4 m). Si queda encima o del otro lado, regresa a su lado.
+    const float BarricadeOverlapTolerance = 0.05f;
+    const float BarricadeClearance = 0.01f;
+    BoxCollider wall;
+    CharacterController playerController;
+    float playerSide;
+
+    void KeepPlayerBehind()
+    {
+        if (destroyed || passageOpen || !PlayerHealth.Instance) return;
+        if (!wall) wall = GetComponent<BoxCollider>();
+        if (!playerController) playerController = PlayerHealth.Instance.GetComponent<CharacterController>();
+        if (!wall || !playerController) return;
+
+        Transform player = playerController.transform;
+        float offset = wall.transform.InverseTransformPoint(player.position).z - wall.center.z;
+        if (playerSide == 0f) playerSide = offset < 0f ? -1f : 1f; // el lado donde aparece
+
+        float contact = wall.size.z * 0.5f + playerController.radius;
+        if (offset * playerSide >= contact - BarricadeOverlapTolerance) return;
+
+        Vector3 local = wall.transform.InverseTransformPoint(player.position);
+        local.z = wall.center.z + playerSide * (contact + BarricadeClearance);
+        playerController.enabled = false;
+        player.position = wall.transform.TransformPoint(local);
+        playerController.enabled = true;
+    }
+
+    // En pausa y en las pantallas de fin la barra se cruzaría con los botones.
+    void LateUpdate()
+    {
+        KeepPlayerBehind();
+        if (healthBarInstance && !destroyed && !passageOpen)
+            healthBarInstance.SetActive(Time.timeScale > 0f);
+    }
+
     void InitializeHealthBar()
     {
         if (!showHealthBar || !healthBarPrefab) return;
@@ -75,9 +112,22 @@ public class Object_Hitbox : MonoBehaviour, IDamageable
         // La mano del zombie puede chocar varias veces en un solo golpe: se cuenta una vez por zombie.
         var zombie = collision.gameObject.GetComponentInParent<Zombie_Controller>();
         int key = zombie ? zombie.GetInstanceID() : collision.gameObject.GetInstanceID();
+        Strike(key, collision.GetContact(0).point, collision.GetContact(0).normal);
+    }
+
+    // Lo llama el zombie al golpear: su mano no siempre alcanza el collider desde donde se detiene.
+    public void StrikeFrom(Zombie_Controller zombie)
+    {
+        if (!zombie) return;
+        Vector3 from = zombie.transform.position + Vector3.up;
+        Strike(zombie.GetInstanceID(), from, (from - transform.position).normalized);
+    }
+
+    void Strike(int key, Vector3 point, Vector3 normal)
+    {
         if (lastHitTime.TryGetValue(key, out float last) && Time.time - last < hitCooldownPerZombie) return;
         lastHitTime[key] = Time.time;
-        TakeDamage(zombieHitDamage, collision.GetContact(0).point, collision.GetContact(0).normal);
+        TakeDamage(zombieHitDamage * Difficulty.EnemyDamageMultiplier, point, normal);
     }
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)

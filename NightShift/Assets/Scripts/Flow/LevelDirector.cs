@@ -35,6 +35,10 @@ public class LevelDirector : MonoBehaviour
     public float TimeRemaining { get; private set; } = -1f;
     public bool Completed { get; private set; }
 
+    // Marcador del HUD: objetivo pendiente más cercano (Recolectar) o la salida (LlegarA); nada en los demás pasos.
+    public bool HasObjectiveTarget { get { RefreshObjectiveTarget(); return hasObjectiveTarget; } }
+    public Vector3 ObjectiveTargetPosition { get { RefreshObjectiveTarget(); return objectiveTargetPosition; } }
+
     // Lo escucha EndGameController para mostrar la pantalla de victoria.
     public event Action LevelCompleted;
 
@@ -43,6 +47,14 @@ public class LevelDirector : MonoBehaviour
     readonly Dictionary<string, int> eventCounts = new Dictionary<string, int>();
     Coroutine stepsRoutine;
     Transform player;
+
+    const float FallLimitY = -15f;                // más abajo, el jugador cayó fuera del mapa
+    const float CheckpointNoticeCooldown = 3f;    // lo que dura el aviso en el HUD: dos capturas seguidas muestran uno
+    const float ObjectiveTargetInterval = 0.25f;  // busca el objetivo como máximo 4 veces por segundo
+    float lastCheckpointNotice = float.NegativeInfinity;
+    bool hasObjectiveTarget;
+    Vector3 objectiveTargetPosition;
+    float nextObjectiveTargetSearch;
 
     public bool IsFinalLevel => SaveSystem.NextLevel(SceneManager.GetActiveScene().name) == null;
 
@@ -96,10 +108,12 @@ public class LevelDirector : MonoBehaviour
         for (int i = from; i < steps.Count; i++)
         {
             CurrentStep = i;
+            nextObjectiveTargetSearch = 0f;
             ObjectiveStep step = steps[i];
             Radio(step.radioOnStart);
             yield return RunStep(step);
             Radio(step.radioOnComplete);
+            if (i < steps.Count - 1) AutoCheckpoint(i + 1);
         }
         stepsRoutine = null;
         CompleteLevel();
@@ -175,7 +189,7 @@ public class LevelDirector : MonoBehaviour
             if (have >= step.amount)
                 SetObjective($"Elimina a los infectados restantes ({(zombies ? zombies.AliveCount : 0)})");
             else
-                SetObjective(step.Format(have, step.amount) + DistanceHint(step.eventId));
+                SetObjective(step.Format(have, step.amount) + DistanceHint());
             yield return null;
         }
     }
@@ -198,7 +212,8 @@ public class LevelDirector : MonoBehaviour
         exitZone.SetHighlighted(false);
     }
 
-    // Jefe final: el área del jefe avisa con ObjectiveEvent("jefe_derrotado").
+    // Jefe final: BossController avisa con ObjectiveEvent("jefe_derrotado"). Si murió antes de este paso
+    // el evento ya está contado y el paso se cumple de inmediato.
     IEnumerator DefeatBoss(ObjectiveStep step)
     {
         SetObjective(step.Format(0, 1));
@@ -208,26 +223,58 @@ public class LevelDirector : MonoBehaviour
     }
 
     // Distancia al objetivo pendiente más cercano, para que el jugador sepa hacia dónde ir (rúbrica: guía al jugador).
-    string DistanceHint(string id)
+    string DistanceHint()
     {
-        if (!player || string.IsNullOrEmpty(id)) return "";
+        if (!HasObjectiveTarget || !player) return "";
+        return $" ({Mathf.RoundToInt(Vector3.Distance(player.position, objectiveTargetPosition))} m)";
+    }
+
+    void RefreshObjectiveTarget()
+    {
+        if (Time.unscaledTime < nextObjectiveTargetSearch) return;
+        nextObjectiveTargetSearch = Time.unscaledTime + ObjectiveTargetInterval;
+
+        hasObjectiveTarget = false;
+        if (Completed || !player || CurrentStep < 0 || CurrentStep >= steps.Count) return;
+
+        ObjectiveStep step = steps[CurrentStep];
+        if (step.kind == StepKind.LlegarA && exitZone)
+        {
+            hasObjectiveTarget = true;
+            objectiveTargetPosition = exitZone.transform.position;
+        }
+        else if (step.kind == StepKind.Recolectar && CountOf(step.eventId) < step.amount)
+        {
+            FindNearestPending(step.eventId);
+        }
+    }
+
+    void FindNearestPending(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
         float best = float.MaxValue;
         foreach (var it in FindObjectsByType<Interactable>(FindObjectsSortMode.None))
         {
             bool match = (id == "generador" && it is Generator g && !g.IsOn)
                       || (id == "llaves_auto" && it is CarKeys)
-                      || (id == "tarjeta_roja" && it is Keycard)
-                      || (id == "puerta_roja" && it is Door d && !d.IsOpen)
-                      || (id.StartsWith("arma_") && it is WeaponPickup);
-            if (match) best = Mathf.Min(best, Vector3.Distance(player.position, it.transform.position));
+                      || (it is Keycard k && id == "tarjeta_" + k.color)
+                      || (it is Door d && !d.IsOpen && id == "puerta_" + d.requiredKey)
+                      || (it is WeaponPickup w && id == "arma_" + w.type.ToString().ToLowerInvariant());
+            if (!match) continue;
+            float distance = Vector3.Distance(player.position, it.transform.position);
+            if (distance < best)
+            {
+                best = distance;
+                hasObjectiveTarget = true;
+                objectiveTargetPosition = it.transform.position;
+            }
         }
-        return best < float.MaxValue ? $" ({Mathf.RoundToInt(best)} m)" : "";
     }
 
     // Red de seguridad: si el jugador cae fuera del mapa, regresa al último checkpoint.
     void Update()
     {
-        if (player && player.position.y < -15f) CheckpointSystem.TeleportToLast();
+        if (player && player.position.y < FallLimitY) CheckpointSystem.TeleportToLast();
     }
 
     bool AllWavesCleared(int first, int count)
@@ -244,6 +291,7 @@ public class LevelDirector : MonoBehaviour
         if (string.IsNullOrEmpty(id)) return;
         eventCounts.TryGetValue(id, out int n);
         eventCounts[id] = n + 1;
+        nextObjectiveTargetSearch = 0f; // el objetivo pudo cambiar: el marcador no espera
     }
 
     public int CountOf(string id) => !string.IsNullOrEmpty(id) && eventCounts.TryGetValue(id, out int n) ? n : 0;
@@ -252,7 +300,24 @@ public class LevelDirector : MonoBehaviour
     public void ReachCheckpoint(string id)
     {
         if (Completed) return;
-        CheckpointSystem.Capture(id, CurrentStep);
+        SaveCheckpoint(id, CurrentStep);
+    }
+
+    // Al completar un paso: reintentar regresa aquí y sigue en el paso siguiente.
+    void AutoCheckpoint(int nextStep)
+    {
+        if (PlayerHealth.Instance && PlayerHealth.Instance.IsDead) return;
+        // Cayendo fuera del mapa no se guarda: TeleportToLast regresaría al vacío una y otra vez.
+        if (player && player.position.y < FallLimitY + 5f) return;
+        SaveCheckpoint("paso_" + nextStep, nextStep);
+    }
+
+    // Siempre guarda; el aviso no se repite si un paso termina justo sobre otro checkpoint.
+    void SaveCheckpoint(string id, int objectiveStep)
+    {
+        CheckpointSystem.Capture(id, objectiveStep);
+        if (Time.unscaledTime - lastCheckpointNotice < CheckpointNoticeCooldown) return;
+        lastCheckpointNotice = Time.unscaledTime;
         GameEvents.RaiseCheckpointReached(id);
     }
 
@@ -262,6 +327,7 @@ public class LevelDirector : MonoBehaviour
         var snapshot = CheckpointSystem.Last;
         if (stepsRoutine != null) { StopCoroutine(stepsRoutine); stepsRoutine = null; }
         TimeRemaining = -1f;
+        nextObjectiveTargetSearch = 0f;
         if (exitZone) exitZone.SetHighlighted(false);
 
         if (zombies) zombies.ResetForCheckpoint(snapshot?.clearedWaves);

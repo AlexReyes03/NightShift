@@ -21,6 +21,7 @@ public static class CombatSetup
     const string PistolName = "Revolver_FPS";
     const string ShotgunName = "VM_Escopeta";
     const string RifleName = "VM_Rifle";
+    public const float RifleViewScale = 0.8f; // el modelo tapaba casi un tercio de la pantalla
 
     // Dónde queda la boca del cañón, en coordenadas de la cámara (x derecha, y arriba, z adelante).
     // Abajo a la derecha de la vista, con el cañón paralelo a la mirada.
@@ -187,7 +188,7 @@ public static class CombatSetup
             modelT.localScale = Vector3.one;
         }
         rootT.localRotation = Quaternion.identity;
-        rootT.localScale = Vector3.one;
+        rootT.localScale = Vector3.one * (data.type == WeaponType.Rifle ? RifleViewScale : 1f);
         PrepareViewmodel(go);
 
         // Boca del cañón: frente del modelo, un poco arriba del centro (donde va el cañón).

@@ -4,6 +4,7 @@ using UnityEngine.AI;
 
 // Puerta que se abre con E (GDD §5 "Interactuar" y §20: las puertas cerradas usan NavMeshObstacle con carve).
 // Puede pedir una tarjeta ("roja", "azul"): sin ella muestra "Requiere tarjeta roja".
+// La reja eléctrica (tarjeta roja, GDD §10) además necesita los 3 generadores encendidos.
 // Se abre girando sobre su bisagra o deslizándose; al abrir se apaga el obstáculo para que los zombies pasen.
 public class Door : Interactable
 {
@@ -25,11 +26,15 @@ public class Door : Interactable
     public bool IsOpen { get; private set; }
     bool moving;
 
+    const string ElectricKey = "roja";
+    const int GeneratorsNeeded = 3;
+
     public override string Prompt
     {
         get
         {
             if (IsOpen || moving) return null;
+            if (!HasPower) return $"Sin corriente ({Mathf.Min(GeneratorsOn, GeneratorsNeeded)}/{GeneratorsNeeded} generadores)";
             if (!HasKey) return "Requiere tarjeta " + requiredKey;
             return "[E] Abrir puerta";
         }
@@ -37,6 +42,10 @@ public class Door : Interactable
 
     bool HasKey => string.IsNullOrEmpty(requiredKey)
                    || (PlayerInventory.Instance && PlayerInventory.Instance.HasKey(requiredKey));
+
+    // El LevelDirector cuenta los generadores desde el inicio del nivel; reintentar no los apaga.
+    int GeneratorsOn => LevelDirector.Instance ? LevelDirector.Instance.CountOf("generador") : GeneratorsNeeded;
+    bool HasPower => requiredKey != ElectricKey || GeneratorsOn >= GeneratorsNeeded;
 
     void Start()
     {
@@ -52,7 +61,7 @@ public class Door : Interactable
 
     public override void Interact(PlayerInteractor player)
     {
-        if (IsOpen || moving || !HasKey) return;
+        if (IsOpen || moving || !HasKey || !HasPower) return;
         StartCoroutine(Open());
     }
 

@@ -85,7 +85,8 @@ public class Weapon : MonoBehaviour
         if (hitEnemy) GameEvents.RaiseShotHit(headshot);
     }
 
-    static readonly RaycastHit[] hitBuffer = new RaycastHit[16];
+    // Sin orden garantizado: si se llenara, el impacto más cercano podría quedar fuera (cada zombie trae varios colliders).
+    static readonly RaycastHit[] hitBuffer = new RaycastHit[64];
 
     // Primer impacto válido del rayo. Se ignoran el propio jugador y la barricada del Nivel 1:
     // su collider grande sirve para recibir los golpes de los zombies, pero el jugador dispara por encima de ella.

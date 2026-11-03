@@ -321,7 +321,7 @@ public static class NightShiftUIBuilder
             kit.body, 22f, A(ColGrey, 0.9f), TextAlignmentOptions.BottomLeft);
         controls.characterSpacing = 2f;
         BottomLeft(controls.rectTransform, new Vector2(150, 70), new Vector2(1300, 34));
-        var version = CreateText("Version", root, "v1.1  ·  PROYECTO INTEGRADOR  ·  UTEZ 2026", kit.body, 18f, A(ColGrey, 0.6f), TextAlignmentOptions.BottomLeft);
+        var version = CreateText("Version", root, "v1.3  ·  PROYECTO INTEGRADOR  ·  UTEZ 2026", kit.body, 18f, A(ColGrey, 0.6f), TextAlignmentOptions.BottomLeft);
         version.characterSpacing = 3f;
         BottomLeft(version.rectTransform, new Vector2(150, 38), new Vector2(900, 28));
 
@@ -411,9 +411,14 @@ public static class NightShiftUIBuilder
 
         var assets = CreateText("Recursos", prt,
             "Proyecto integrador · Desarrollo de videojuegos en Unity · UTEZ 2026\n" +
-            "Modelos y efectos: POLYGON Apocalypse y POLYGON Particle FX (Synty Studios)\n" +
-            "Tipografías: Bebas Neue y Barlow Condensed (SIL Open Font License)\nAudio y música: bibliotecas CC0 (detalle en LICENSES.md del proyecto)",
+            "Modelos y efectos: POLYGON Apocalypse, POLYGON Zombies y POLYGON Particle FX (Synty Studios)\n" +
+            "Tipografías: Bebas Neue y Barlow Condensed (SIL Open Font License), Jolly Lodger\n" +
+            "Música y parte de los efectos: generados por el equipo · Efectos descargados: Kenney y OpenGameArt (CC0)\n" +
+            "Detalle por archivo y clips con origen por confirmar: Audio/CC0/LICENSES.md",
             kit.body, 20f, ColGrey, TextAlignmentOptions.TopLeft);
+        assets.enableAutoSizing = true;   // siempre cabe sobre el botón VOLVER
+        assets.fontSizeMin = 14f;
+        assets.fontSizeMax = 20f;
         TopLeft(assets.rectTransform, new Vector2(50, -452), new Vector2(660, 100));
 
         var back = CreateMenuButton(prt, "Btn_Volver", "VOLVER", kit.title, new Vector2(660, 62), TextAlignmentOptions.Left);

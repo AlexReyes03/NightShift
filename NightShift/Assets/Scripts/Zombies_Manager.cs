@@ -22,8 +22,8 @@ public class Zombies_Manager : MonoBehaviour
     public Transform[] spawnPoints;             // Marker_Spawn_* (o los "Spawn" del Nivel 1)
     public Transform[] targets;                 // puntos de la barricada (solo Nivel 1)
     [Min(1)] public int maxActive = 20;         // límite del GDD por rendimiento
-    [Tooltip("No aparecer más cerca del jugador que esto (metros).")]
-    public float minSpawnDistance = 6f;
+    [Tooltip("Más cerca que esto (metros) solo se aparece fuera de la vista del jugador, si hay otro punto válido.")]
+    public float minSpawnDistance = 20f;
     [Tooltip("Elegir al azar entre los N spawners más cercanos al jugador (0 = entre todos).")]
     public int nearestSpawnChoices = 3;
 
@@ -52,6 +52,10 @@ public class Zombies_Manager : MonoBehaviour
     bool[] waveSpawning;       // la oleada todavía tiene zombies por aparecer
     bool[] stopEndless;        // pedir que una oleada de resistencia deje de reponer
     Coroutine[] waveRoutines;
+    readonly Dictionary<Zombie_Controller, Coroutine> recycleRoutines = new Dictionary<Zombie_Controller, Coroutine>();
+
+    const float HiddenSpawnMinDistance = 6f;    // aun fuera de la vista, nunca encima del jugador
+    static readonly RaycastHit[] viewHits = new RaycastHit[16];
 
     Transform playerTarget;
     bool barricadeDown;
@@ -93,6 +97,23 @@ public class Zombies_Manager : MonoBehaviour
 
         // Sin barricada (Niveles 2 y 3) los zombies van directo por el jugador.
         barricadeDown = barrincada == null || targets == null || targets.Length == 0;
+
+        PrewarmPool();
+    }
+
+    // Crear un zombie a media oleada se nota como un tirón: el pool se llena al cargar el nivel.
+    void PrewarmPool()
+    {
+        Vector3 position = PickSpawnPosition();
+        if (NavMesh.SamplePosition(position, out NavMeshHit hit, 3f, NavMesh.AllAreas)) position = hit.position;
+        var made = new List<Zombie_Controller>();
+        while (created < maxActive)
+        {
+            Zombie_Controller z = TakeFromPool(position);
+            if (!z) break;
+            made.Add(z);
+        }
+        foreach (var z in made) pool.Push(z);
     }
 
     void Update()
@@ -105,6 +126,40 @@ public class Zombies_Manager : MonoBehaviour
             waveState[i] = WaveState.Cleared;
             WaveCleared?.Invoke(i);
         }
+        UpdateEmergencyAmmo();
+    }
+
+    // Quedarse sin balas con zombies vivos no debe atorar la partida: si casi no queda munición en ninguna
+    // arma, aparece una caja de pistola cerca del jugador, una a la vez y cada 12 s como máximo.
+    const float EmergencyAmmoInterval = 12f;
+    const int EmergencyAmmoFloor = 6;
+    float emergencyTimer;
+    Pickup emergencyDrop;
+    bool emergencyAnnounced;
+
+    void UpdateEmergencyAmmo()
+    {
+        emergencyTimer += Time.deltaTime;
+        if (emergencyTimer < EmergencyAmmoInterval || emergencyDrop || AliveCount == 0) return;
+        var weapons = WeaponManager.Instance;
+        if (!weapons || !playerTarget || TotalAmmo(weapons) >= EmergencyAmmoFloor) return;
+
+        emergencyTimer = 0f;
+        emergencyDrop = PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, PickupFactory.PointNearPlayer(playerTarget));
+        if (emergencyAnnounced) return;
+        emergencyAnnounced = true;
+        GameEvents.RaiseRadioMessage("Dra. Sosa", "Te estás quedando sin balas, Marco. Busca la caja de munición junto a ti.");
+    }
+
+    static int TotalAmmo(WeaponManager weapons)
+    {
+        int total = 0;
+        foreach (WeaponType type in Enum.GetValues(typeof(WeaponType)))
+        {
+            Weapon w = weapons.GetWeapon(type);
+            if (w && weapons.IsUnlocked(type)) total += w.Magazine + w.Reserve;
+        }
+        return total;
     }
 
     // ------------------------------------------------------------------ Oleadas
@@ -134,7 +189,7 @@ public class Zombies_Manager : MonoBehaviour
         foreach (ZombieType type in list)
         {
             // Respeta el límite de 20: espera a que se libere un lugar del pool.
-            while (active.Count >= maxActive) yield return null;
+            while (active.Count >= maxActive || (pool.Count == 0 && created >= maxActive)) yield return null;
             Spawn(type, PickSpawnPosition(), i);
             yield return wait;
         }
@@ -165,7 +220,7 @@ public class Zombies_Manager : MonoBehaviour
         {
             if (!z || z.IsDead || !waveOf.TryGetValue(z, out int w) || w != i) continue;
             z.End_Die();
-            StartCoroutine(RecycleLater(z, 3f));
+            recycleRoutines[z] = StartCoroutine(RecycleLater(z, 3f));
         }
     }
 
@@ -242,10 +297,18 @@ public class Zombies_Manager : MonoBehaviour
     IEnumerator RecycleLater(Zombie_Controller z, float seconds)
     {
         yield return new WaitForSeconds(seconds);
+        recycleRoutines.Remove(z);
         RecycleZombie(z);
     }
 
-    // Spawner cercano al jugador (pero no encima): los zombies detectan al jugador a ~15 m.
+    // Spawner cercano al jugador, sin aparecer a la vista y encima de él. Siempre devuelve un punto (no frena oleadas):
+    //  1) los que están a minSpawnDistance o más; 2) si no hay, los cercanos fuera de la vista; 3) si no, el más lejano.
+    // El zombie encerrado vuelve a entrar por un punto de aparición normal.
+    public void RelocateTrapped(Zombie_Controller z)
+    {
+        if (z && z.agent && z.agent.enabled) z.agent.Warp(PickSpawnPosition());
+    }
+
     Vector3 PickSpawnPosition()
     {
         var points = new List<Transform>();
@@ -254,12 +317,42 @@ public class Zombies_Manager : MonoBehaviour
         if (!playerTarget) return points[UnityEngine.Random.Range(0, points.Count)].position;
 
         Vector3 player = playerTarget.position;
-        var far = points.FindAll(p => Vector3.Distance(p.position, player) >= minSpawnDistance);
-        if (far.Count > 0) points = far;
+        var valid = points.FindAll(p => Vector3.Distance(p.position, player) >= minSpawnDistance);
+        if (valid.Count == 0)
+            valid = points.FindAll(p => Vector3.Distance(p.position, player) >= HiddenSpawnMinDistance && !InPlayerView(p.position));
+        if (valid.Count == 0) return FarthestFrom(points, player);
+        points = valid;
         points.Sort((a, b) => Vector3.Distance(a.position, player).CompareTo(Vector3.Distance(b.position, player)));
 
         int choices = nearestSpawnChoices > 0 ? Mathf.Min(nearestSpawnChoices, points.Count) : points.Count;
         return points[UnityEngine.Random.Range(0, choices)].position;
+    }
+
+    static Vector3 FarthestFrom(List<Transform> points, Vector3 from)
+    {
+        Transform farthest = points[0];
+        foreach (var p in points)
+            if (Vector3.Distance(p.position, from) > Vector3.Distance(farthest.position, from)) farthest = p;
+        return farthest.position;
+    }
+
+    // ¿El jugador vería aparecer un zombie aquí? Dentro del encuadre y sin nada que lo tape (el propio jugador no cuenta).
+    bool InPlayerView(Vector3 point)
+    {
+        // Se usa la cámara guardada: Camera.main es null durante la cinemática del jefe.
+        Camera cam = playerTarget.GetComponent<Camera>();
+        if (!cam) return true;
+
+        Vector3 chest = point + Vector3.up * 1.2f;
+        Vector3 viewport = cam.WorldToViewportPoint(chest);
+        if (viewport.z <= 0f || viewport.x < 0f || viewport.x > 1f || viewport.y < 0f || viewport.y > 1f) return false;
+
+        Vector3 origin = playerTarget.position;
+        Vector3 toPoint = chest - origin;
+        int n = Physics.RaycastNonAlloc(origin, toPoint.normalized, viewHits, toPoint.magnitude, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+            if (!viewHits[i].collider.transform.IsChildOf(playerTarget.root)) return false;
+        return true;
     }
 
     // Nivel 1: se reparten alrededor de la barricada; si ya cayó (o no hay), van por el jugador.
@@ -281,16 +374,21 @@ public class Zombies_Manager : MonoBehaviour
         return result;
     }
 
-    // Al reintentar: se quitan los zombies y las oleadas a medias vuelven a empezar desde cero.
-    // Las agotadas (antes del checkpoint o después) se quedan agotadas: los spawners no se repiten.
     // Checkpoint con la barricada de nuevo en pie: los zombies que aparezcan van otra vez a la barricada.
     public void ResetBarricadeTargets()
     {
         barricadeDown = barrincada == null || targets == null || targets.Length == 0;
     }
 
+    // Al reintentar: se quitan los zombies y las oleadas a medias vuelven a empezar desde cero.
+    // Las agotadas (antes del checkpoint o después) se quedan agotadas: los spawners no se repiten.
     public void ResetForCheckpoint(bool[] clearedAtCheckpoint)
     {
+        // Un reciclaje pendiente podría llevarse a un zombie ya reutilizado.
+        foreach (var routine in recycleRoutines.Values)
+            if (routine != null) StopCoroutine(routine);
+        recycleRoutines.Clear();
+
         for (int i = 0; i < waves.Count; i++)
         {
             if (waveRoutines[i] != null) { StopCoroutine(waveRoutines[i]); waveRoutines[i] = null; }
@@ -300,6 +398,7 @@ public class Zombies_Manager : MonoBehaviour
             waveState[i] = cleared ? WaveState.Cleared : WaveState.NotStarted;
         }
         foreach (var z in active.ToArray()) RecycleZombie(z);
+        Zombie_Controller.NotifyChasingCount(); // la música de combate no espera al siguiente cambio
     }
 
     // ------------------------------------------------------------------ Nivel 1: barricada y helicóptero

@@ -16,7 +16,7 @@ using UnityEngine.AI;
 // Fases por porcentaje de vida (nunca regresa a una fase anterior):
 //   F1 100–60 %: embestida y golpe de área.
 //   F2  60–25 %: además invoca 6 corredores cada 20 s; embestida más rápida.
-//   F3  25–0 %: se regenera 5 HP/s y revienta tubos que crean charcos de ácido.
+//   F3  25–0 %: se regenera 5 HP/s; sus tubos brillan y cae un charco de ácido donde estaba el jugador.
 //
 // Recibe daño por IDamageable (raycast de las armas) o por sus BossHitbox (la cabeza vale ×2).
 [RequireComponent(typeof(NavMeshAgent))]
@@ -48,7 +48,7 @@ public class BossController : MonoBehaviour, IDamageable
     public float chargeMaxRange = 22f;
     public float chargeCooldown = 6f;
     public float chargeHitRadius = 2.2f;     // distancia a la que atropella al jugador
-    public float pillarCheckRadius = 1.2f;   // detección de pilares delante del jefe
+    public float pillarCheckRadius = 0.5f;   // detección de pilares delante del jefe (el Nivel 3 guarda su propio valor)
     public float stunDuration = 3f;
 
     [Header("Golpe de área (30 de daño a menos de 4 m)")]
@@ -75,13 +75,13 @@ public class BossController : MonoBehaviour, IDamageable
     public float roarDuration = 1.5f;
 
     [Header("Referencias (las asigna BossSetup)")]
-    public Animator animator;                // parámetros: Speed (float), Attack, Die, Idle (triggers)
+    public Animator animator;                // parámetros: Speed, MoveSpeed (float), Attack, Die, Idle (triggers)
     public BossTube[] tubes;                 // tubos de HX-9 (brillan como telegrafía)
     public Light telegraphLight;             // luz roja al cargar la embestida
     public AudioSource voice;                // rugidos (se reproduce con pitch grave)
     public AudioSource deathVoice;
 
-    [Header("Cinemática de muerte (GDD §13: cámara fija 5 s)")]
+    [Header("Cinemática de muerte (GDD §13: 5 s, la cámara se acerca y sigue la caída)")]
     public float deathCinematicDuration = 5f;
     public float modelHeight = 4.5f;         // alto aproximado del jefe escalado (para encuadrar)
 
@@ -135,6 +135,8 @@ public class BossController : MonoBehaviour, IDamageable
 
     readonly List<Zombie_Controller> minions = new List<Zombie_Controller>();
     Vector3 homePosition;
+    Coroutine rearmRoutine;
+    const float RetryGraceSeconds = 3f; // al reintentar cerca de la arena, tiempo antes de que pueda despertar
     static readonly Collider[] overlapBuffer = new Collider[32];
 
     // =====================================================================
@@ -197,6 +199,7 @@ public class BossController : MonoBehaviour, IDamageable
         stateTimer += dt;
 
         UpdatePhaseMechanics(dt);
+        UpdateAmmoSupply(dt);
 
         switch (state)
         {
@@ -224,7 +227,7 @@ public class BossController : MonoBehaviour, IDamageable
         {
             case BossState.Rugido:
                 StopAgent();
-                SetTrigger("Idle");
+                SetTrigger("Attack"); // levanta los brazos al rugir
                 PlayVoice(0.55f);
                 SetTubesGlow(0.6f);
                 break;
@@ -287,7 +290,7 @@ public class BossController : MonoBehaviour, IDamageable
             case BossState.Invoca:
                 // Telegrafía: grito agudo.
                 StopAgent();
-                SetTrigger("Idle");
+                SetTrigger("Attack"); // levanta los brazos para llamar a los corredores
                 PlayVoice(1.4f);
                 GameEvents.RaiseZombieAlerted(ZombieType.Jefe, transform.position);
                 break;
@@ -566,8 +569,15 @@ public class BossController : MonoBehaviour, IDamageable
 
     IEnumerator DeathSequence()
     {
+        // Si el jugador cayó en el mismo instante (un barril), la cinemática espera al reintento:
+        // apaga los Canvas y dejaría oculta la pantalla de derrota.
+        while (PlayerHealth.Instance && PlayerHealth.Instance.IsDead) yield return null;
+
         yield return BossDeathCinematic.Play(transform, deathCinematicDuration, modelHeight);
+        // Die() lo apagó para la cinemática; pueden quedar oleadas por jugar.
+        if (PlayerHealth.Instance) PlayerHealth.Instance.damageEnabled = true;
         GameEvents.RaiseBossHealthChanged(-1f, 0); // oculta la barra del jefe
+        // LevelDirector cuenta el evento aunque su paso no esté activo: DerrotarJefe se cumple al llegar.
         GameEvents.RaiseObjectiveEvent("jefe_derrotado");
     }
 
@@ -591,11 +601,62 @@ public class BossController : MonoBehaviour, IDamageable
         SetTubesGlow(0f);
         float top = phase >= 3 ? phase3Threshold : (phase == 2 ? phase2Threshold : 1f);
         health = maxHealth * top;
+        ResupplyOnRetry();
         if (agent && agent.enabled) agent.Warp(homePosition); else transform.position = homePosition;
         StopAgent();
         GameEvents.RaiseBossHealthChanged(-1f, 0);
         var trigger = FindFirstObjectByType<BossArenaTrigger>();
-        if (trigger) trigger.Rearm();
+        if (trigger)
+        {
+            if (rearmRoutine != null) StopCoroutine(rearmRoutine);
+            rearmRoutine = StartCoroutine(RearmAfterGrace(trigger));
+        }
+    }
+
+    // La pelea nunca debe quedar imposible por falta de balas: con la pistola casi no se le hace daño al jefe.
+    const int RifleAmmoFloor = 30;
+    const float SupplyInterval = 12f;
+    float supplyTimer;
+    Pickup supplyDrop;
+
+    static int RifleAmmoLeft()
+    {
+        var wm = WeaponManager.Instance;
+        var rifle = wm ? wm.GetWeapon(WeaponType.Rifle) : null;
+        return rifle ? rifle.Magazine + rifle.Reserve : int.MaxValue;
+    }
+
+    // Con poco rifle, cada 12 s cae una caja cerca del jugador (la Dra. Sosa manda suministro).
+    void UpdateAmmoSupply(float dt)
+    {
+        if (state == BossState.Dormido || state == BossState.Muerto || !target) return;
+        supplyTimer += dt;
+        if (supplyTimer < SupplyInterval || supplyDrop || RifleAmmoLeft() >= RifleAmmoFloor) return;
+        for (int i = 0; i < 6; i++)
+        {
+            Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(3f, 7f);
+            Vector3 candidate = target.position + new Vector3(ring.x, 0f, ring.y);
+            if (!UnityEngine.AI.NavMesh.SamplePosition(candidate, out var hit, 2f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+            supplyDrop = PickupFactory.Spawn(PickupKind.Municion, WeaponType.Rifle, hit.position);
+            supplyTimer = 0f;
+            return;
+        }
+    }
+
+    // Reintentar con el cargador vacío no serviría de nada: se repone lo mínimo para volver a intentarlo.
+    void ResupplyOnRetry()
+    {
+        supplyTimer = 0f;
+        int missing = RifleAmmoFloor * 2 - RifleAmmoLeft();
+        if (missing > 0 && WeaponManager.Instance) WeaponManager.Instance.AddAmmo(WeaponType.Rifle, missing);
+    }
+
+    // El checkpoint puede quedar dentro de la arena: el jugador tiene unos segundos antes de que despierte.
+    IEnumerator RearmAfterGrace(BossArenaTrigger trigger)
+    {
+        yield return new WaitForSeconds(RetryGraceSeconds);
+        rearmRoutine = null;
+        if (state == BossState.Dormido) trigger.Rearm();
     }
 
     void OnPlayerDied()
@@ -638,6 +699,8 @@ public class BossController : MonoBehaviour, IDamageable
 
     void ResumeAgent(float speed)
     {
+        // El trigger pudo quedar armado si ya estaba en Idle: haría Caminar → Idle → Caminar al primer paso.
+        if (animator) animator.ResetTrigger("Idle");
         if (!AgentReady()) return;
         agent.speed = speed;
         agent.updateRotation = true;
@@ -684,12 +747,14 @@ public class BossController : MonoBehaviour, IDamageable
         return true;
     }
 
-    // Busca un BossPillar justo delante del jefe.
+    // Busca un BossPillar justo delante del jefe. Revisa casi toda su altura (cápsula vertical), no solo un punto:
+    // el collider del pilar 2 empieza a 1.58 m del suelo y una esfera de 0.5 m a 1 m de altura no lo alcanzaría.
     bool HitPillarAhead()
     {
-        Vector3 center = transform.position + chargeDir * (agent ? agent.radius * transform.lossyScale.x : 0.6f)
-                         + Vector3.up * 1f;
-        int count = Physics.OverlapSphereNonAlloc(center, pillarCheckRadius, overlapBuffer, ~0, QueryTriggerInteraction.Collide);
+        Vector3 front = transform.position + chargeDir * (agent ? agent.radius * transform.lossyScale.x : 0.6f);
+        Vector3 bottom = front + Vector3.up * pillarCheckRadius;
+        Vector3 top = front + Vector3.up * Mathf.Max(pillarCheckRadius, modelHeight * 0.8f);
+        int count = Physics.OverlapCapsuleNonAlloc(bottom, top, pillarCheckRadius, overlapBuffer, ~0, QueryTriggerInteraction.Collide);
         for (int i = 0; i < count; i++)
         {
             if (!overlapBuffer[i].GetComponentInParent<BossPillar>()) continue;
@@ -705,11 +770,14 @@ public class BossController : MonoBehaviour, IDamageable
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
-        // Velocidad real (incluye agent.Move de la embestida), dividida entre la escala para que
-        // el blend tree de caminar/correr de los zombies se vea proporcionado.
+        // Velocidad real (incluye agent.Move de la embestida), dividida entre la escala. Speed decide entre
+        // quieto y caminar; MoveSpeed acelera el clip de caminar para que el jefe no patine.
         float speed = (transform.position - lastPosition).magnitude / dt;
         lastPosition = transform.position;
-        if (animator) animator.SetFloat("Speed", speed / Mathf.Max(0.01f, transform.localScale.x));
+        if (!animator) return;
+        float scale = Mathf.Max(0.01f, transform.localScale.x);
+        animator.SetFloat("Speed", speed / scale);
+        animator.SetFloat("MoveSpeed", Mathf.Max(0.5f, speed / scale / 2f));
     }
 
     void SetTrigger(string name)
