@@ -46,7 +46,9 @@ public class GameHUD : MonoBehaviour
     int waveNumber, waveTotal;
     WeaponType currentWeapon = WeaponType.Pistola;
     Coroutine bannerRoutine, noticeRoutine;
-    float bannerUntil;                 // hasta cuándo se ve el aviso grande (tiempo sin escala)
+    float bannerUntil;
+    float noticeUntil;
+    const float FadeMargin = 0.2f;     // Fade avanza por cuadros y puede terminar un poco después                 // hasta cuándo se ve el aviso grande (tiempo sin escala)
     CanvasGroup hudGroup;
     bool hiddenByEnd, shownPaused;
     RectTransform bossRect, bossBarRect;
@@ -274,7 +276,9 @@ public class GameHUD : MonoBehaviour
     void OnCheckpoint(string id)
     {
         if (noticeRoutine != null) StopCoroutine(noticeRoutine);
-        noticeRoutine = StartCoroutine(Fade(noticeGroup, 2.5f, bannerUntil));
+        float startAt = Mathf.Max(Time.unscaledTime, bannerUntil);
+        noticeRoutine = StartCoroutine(Fade(noticeGroup, 2.5f, startAt));
+        noticeUntil = startAt + 0.25f + 2.5f + 0.5f + FadeMargin;
     }
 
     // A 16:10 y 4:3 el Canvas es más angosto: la barra usa solo el hueco entre los paneles de arriba.
@@ -301,13 +305,19 @@ public class GameHUD : MonoBehaviour
 
     // ------------------------------------------------------------------ Avisos que aparecen y se van
 
+    // Para las pruebas: el aviso grande y el de checkpoint no deben verse al mismo tiempo.
+    public bool AvisosEncimados => bannerGroup && noticeGroup && bannerGroup.alpha > 0.01f && noticeGroup.alpha > 0.01f;
+
     void ShowBanner(string title, string sub, float seconds)
     {
         bannerTitle.text = title;
         bannerSub.text = sub;
         if (bannerRoutine != null) StopCoroutine(bannerRoutine);
-        bannerRoutine = StartCoroutine(Fade(bannerGroup, seconds));
-        bannerUntil = Time.unscaledTime + 0.25f + seconds + 0.5f; // entrada + visible + salida de Fade
+        // Si el aviso de checkpoint está en pantalla, espera a que termine: nunca se ven los dos a la vez.
+        float startAt = Mathf.Max(Time.unscaledTime, noticeUntil);
+        if (startAt > Time.unscaledTime) bannerGroup.alpha = 0f;
+        bannerRoutine = StartCoroutine(Fade(bannerGroup, seconds, startAt));
+        bannerUntil = startAt + 0.25f + seconds + 0.5f + FadeMargin; // entrada + visible + salida de Fade
     }
 
     static IEnumerator Fade(CanvasGroup g, float seconds, float startAt = 0f)

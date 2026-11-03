@@ -174,3 +174,16 @@ Auditoría independiente de solo lectura. No se usó ninguna calificación anter
 | 4 | 0.5 | Animaciones | Clip de carrera; clips de golpe y aturdido del jefe |
 | 5 | 0.5 | Optimización | Menos MeshCollider y luces en Nivel 2; medir en PC |
 | 6 | 0.25 | Legibilidad | Bajar estática de radio y recapturar |
+
+## Actualización del 3 de noviembre de 2026
+
+Esta auditoría es una fotografía anterior a las correcciones. Cambios con evidencia en `docs/TESTING.md`:
+
+| Fila | Antes | Ahora | Evidencia | Lo que falta |
+|---|---|---|---|---|
+| 16, legibilidad | 0.75/1 | 1/1 | Estática máxima de α 0.20; 0 muestras con avisos encimados en 6 campañas | Ver el HUD con personas |
+| 36, animaciones | 1.5/2 | 2/2 | Carrera, embestida y golpe en 6 de 6 campañas; aturdido en 5 de 6 | Carrera y embestida derivan de `Walking_2`; el equipo debe juzgar cómo se ven |
+| 43, optimización | 1.5/2 | 1.5/2, sin cambio | 639 colliders simplificados; 28 luces en el Nivel 2. Sin mejora de FPS demostrable | Medir en una PC de gama media |
+
+Son estimaciones propias, no la calificación del profesor.
+

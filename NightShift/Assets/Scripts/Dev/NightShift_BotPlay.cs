@@ -337,8 +337,32 @@ public class NightShift_BotPlay : MonoBehaviour
         }
     }
 
+    // Qué animaciones se reprodujeron de verdad y si los avisos del HUD llegaron a encimarse.
+    readonly SortedSet<string> seenClips = new SortedSet<string>();
+    float nextVisualSample;
+    int overlappedNotices;
+    GameHUD sampledHud;
+
+    void SampleVisuals()
+    {
+        if (Time.unscaledTime < nextVisualSample) return;
+        nextVisualSample = Time.unscaledTime + 0.1f;
+        if (!sampledHud) sampledHud = FindAnyObjectByType<GameHUD>();
+        if (sampledHud && sampledHud.AvisosEncimados) overlappedNotices++;
+        foreach (var z in FindObjectsByType<Zombie_Controller>(FindObjectsSortMode.None)) AddClip("zombie", z.GetComponentInChildren<Animator>());
+        foreach (var b in FindObjectsByType<BossController>(FindObjectsSortMode.None)) AddClip("jefe", b.GetComponentInChildren<Animator>());
+    }
+
+    void AddClip(string who, Animator a)
+    {
+        if (!a || !a.isActiveAndEnabled) return;
+        var info = a.GetCurrentAnimatorClipInfo(0);
+        if (info.Length > 0 && info[0].clip) seenClips.Add(who + ":" + info[0].clip.name);
+    }
+
     void LateUpdate()
     {
+        SampleVisuals();
         // Se encola aquí y se procesa al inicio del siguiente cuadro; por eso wasPressedThisFrame funciona con un toque.
         if (vKeyboard != null && vMouse != null && vKeyboard.added && vMouse.added)
         {
@@ -2297,6 +2321,10 @@ public class NightShift_BotPlay : MonoBehaviour
         r.AppendLine($"Recogidos: botiquín {levels.Sum(l => Count(l.pickups, "botiquin"))}, chaleco {levels.Sum(l => Count(l.pickups, "chaleco"))}, munición {levels.Sum(l => Count(l.pickups, "municion"))}, arma {levels.Sum(l => Count(l.pickups, "arma"))}, tarjeta {levels.Sum(l => Count(l.pickups, "tarjeta"))}, llaves {levels.Sum(l => Count(l.pickups, "llaves"))}");
         r.AppendLine($"Muertes: {levels.Sum(l => l.deaths)} ({levels.Sum(l => l.forcedDeaths)} a propósito) · Reintentos: {levels.Sum(l => l.retries)}");
         r.AppendLine($"Jefe: {levels.Sum(l => l.charges)} embestidas, {levels.Sum(l => l.pillarHits)} choques con pilar, {levels.Sum(l => l.stuns)} aturdidos, {levels.Sum(l => l.summons)} invocaciones, {levels.Sum(l => l.pools)} charcos, {levels.Sum(l => l.phaseChanges)} cambios de fase");
+        r.AppendLine();
+
+        r.AppendLine($"Animaciones vistas: {string.Join(", ", seenClips)}");
+        r.AppendLine($"Muestras con avisos del HUD encimados: {overlappedNotices}");
         r.AppendLine();
 
         r.AppendLine($"=== Fallas ({fallas}) ===");

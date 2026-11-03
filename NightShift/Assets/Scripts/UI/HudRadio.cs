@@ -98,7 +98,7 @@ public class HudRadio : MonoBehaviour
         // Estática: el ruido salta a otra posición cada cuadro y su intensidad parpadea.
         staticNoise.uvRect = new Rect(Random.value, Random.value, 2.5f, 1f);
         staticBoost = Mathf.MoveTowards(staticBoost, 0f, Time.deltaTime * 2.5f);
-        float flicker = Random.Range(0.05f, 0.11f) + staticBoost * 0.12f;
+        float flicker = Random.Range(0.05f, 0.11f) + staticBoost * 0.09f;
         staticNoise.color = new Color(1f, 1f, 1f, flicker);
         // De vez en cuando el texto "se corta" como una señal débil.
         body.alpha = Random.value < 0.03f ? 0.55f : 1f;

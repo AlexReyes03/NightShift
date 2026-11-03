@@ -214,7 +214,7 @@ public class Zombie_Controller : MonoBehaviour
         }
     }
 
-    // Speed decide caminar o quieto; MoveSpeed acelera el clip para que el corredor no patine.
+    // Speed decide quieto, caminar o correr; MoveSpeed ajusta la cadencia para que no patine.
     void SetLocomotion(float speed)
     {
         animator.SetFloat(SpeedParam, speed);

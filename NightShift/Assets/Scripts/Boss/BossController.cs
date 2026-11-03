@@ -232,7 +232,9 @@ public class BossController : MonoBehaviour, IDamageable
     void EnterState(BossState next)
     {
         ResetModelTilt();
+        bool leavingPose = HasOwnClip(state);
         state = next;
+        if (leavingPose && !HasOwnClip(next)) CrossFade(IdleClipState);
         stateTimer = 0f;
 
         switch (next)
@@ -267,6 +269,7 @@ public class BossController : MonoBehaviour, IDamageable
                 if (AgentReady()) agent.ResetPath();
                 chargeDir = FlatDirectionToTarget();
                 transform.rotation = Quaternion.LookRotation(chargeDir);
+                CrossFade("Boss_Embestida");
                 chargeTraveled = 0f;
                 chargeHitPlayer = false;
                 blockedTime = 0f;
@@ -277,7 +280,7 @@ public class BossController : MonoBehaviour, IDamageable
                 StopAgent();
                 SetTelegraph(false);
                 SetTubesGlow(0f);
-                SetTrigger("Idle");
+                CrossFade("Boss_Aturdido");
                 if (!stunHintShown)
                 {
                     stunHintShown = true;
@@ -286,9 +289,9 @@ public class BossController : MonoBehaviour, IDamageable
                 break;
 
             case BossState.PreparaGolpe:
-                // Telegrafía: levanta los brazos 0.8 s (animación de ataque).
+                // Telegrafía: levanta los brazos 0.8 s con su propio golpe.
                 StopAgent();
-                SetTrigger("Attack");
+                CrossFade("Boss_Golpe");
                 SetTubesGlow(0.8f);
                 GameEvents.RaiseZombieAttacked(ZombieType.Jefe, transform.position);
                 break;
@@ -395,7 +398,7 @@ public class BossController : MonoBehaviour, IDamageable
     void TickStunned()
     {
         if (stateTimer >= stunDuration) { EnterState(BossState.Persigue); return; }
-        // No hay clip de aturdido: el cuerpo se tambalea sobre el Idle y se va calmando.
+        // El clip de aturdido lleva el cuerpo; el tambaleo extra se va calmando.
         if (!animator || animator.transform == transform) return;
         float calm = 1f - stateTimer / stunDuration;
         animator.transform.localRotation = modelRestRotation * Quaternion.Euler(
@@ -847,6 +850,16 @@ public class BossController : MonoBehaviour, IDamageable
         float scale = Mathf.Max(0.01f, transform.localScale.x);
         animator.SetFloat("Speed", speed / scale);
         animator.SetFloat("MoveSpeed", Mathf.Max(0.5f, speed / scale / 2f));
+    }
+
+    const string IdleClipState = "Anim_Zombie_Idle_1";
+
+    // Embestida, aturdido y golpe tienen clip propio; al salir de ellos se regresa a quieto.
+    static bool HasOwnClip(BossState s) => s == BossState.Embestida || s == BossState.Aturdido || s == BossState.PreparaGolpe;
+
+    void CrossFade(string animatorState)
+    {
+        if (animator) animator.CrossFadeInFixedTime(animatorState, 0.15f, 0);
     }
 
     void SetTrigger(string name)
