@@ -145,7 +145,7 @@ public class Zombies_Manager : MonoBehaviour
         if (!weapons || !playerTarget || TotalAmmo(weapons) >= EmergencyAmmoFloor) return;
 
         emergencyTimer = 0f;
-        emergencyDrop = PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, PickupFactory.PointNearPlayer(playerTarget));
+        emergencyDrop = PickupFactory.Spawn(PickupKind.Municion, WeaponType.Pistola, PickupFactory.PointNearPlayer(PlayerHealth.Instance ? PlayerHealth.Instance.transform : playerTarget));
         if (emergencyAnnounced) return;
         emergencyAnnounced = true;
         GameEvents.RaiseRadioMessage("Dra. Sosa", "Te estás quedando sin balas, Marco. Busca la caja de munición junto a ti.");
@@ -307,6 +307,22 @@ public class Zombies_Manager : MonoBehaviour
     public void RelocateTrapped(Zombie_Controller z)
     {
         if (z && z.agent && z.agent.enabled) z.agent.Warp(PickSpawnPosition());
+    }
+
+    // Un zombie sin camino hacia el jugador regresa a un punto de aparición desde donde sí lo hay.
+    // Si no hay ninguno (el jugador está sobre un auto o una caja) se queda donde está: moverlo no serviría.
+    public bool RelocateToReachable(Zombie_Controller z, Vector3 playerFeet)
+    {
+        if (!z || !z.agent || !z.agent.enabled) return false;
+        if (!NavMesh.SamplePosition(playerFeet, out NavMeshHit goal, 2f, NavMesh.AllAreas)) return false;
+        var path = new NavMeshPath();
+        for (int i = 0; i < 6; i++)
+        {
+            if (!NavMesh.SamplePosition(PickSpawnPosition(), out NavMeshHit from, 3f, NavMesh.AllAreas)) continue;
+            if (!NavMesh.CalculatePath(from.position, goal.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+            return z.agent.Warp(from.position);
+        }
+        return false;
     }
 
     Vector3 PickSpawnPosition()

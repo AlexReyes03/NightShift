@@ -343,14 +343,41 @@ public class NightShift_BotPlay : MonoBehaviour
     int overlappedNotices;
     GameHUD sampledHud;
 
+    string rampScene = "";
+    Transform[] ramps = new Transform[0];
+    int zombiesUnderRamp, zombiesOnRamp;
+
     void SampleVisuals()
     {
         if (Time.unscaledTime < nextVisualSample) return;
         nextVisualSample = Time.unscaledTime + 0.1f;
         if (!sampledHud) sampledHud = FindAnyObjectByType<GameHUD>();
         if (sampledHud && sampledHud.AvisosEncimados) overlappedNotices++;
-        foreach (var z in FindObjectsByType<Zombie_Controller>(FindObjectsSortMode.None)) AddClip("zombie", z.GetComponentInChildren<Animator>());
+        string sceneName = SceneManager.GetActiveScene().name;
+        if (sceneName != rampScene)
+        {
+            rampScene = sceneName;
+            ramps = FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name == "Rampa").ToArray();
+        }
+        foreach (var z in FindObjectsByType<Zombie_Controller>(FindObjectsSortMode.None))
+        {
+            AddClip("zombie", z.GetComponentInChildren<Animator>());
+            CheckZombieOnRamp(z.transform.position);
+        }
         foreach (var b in FindObjectsByType<BossController>(FindObjectsSortMode.None)) AddClip("jefe", b.GetComponentInChildren<Animator>());
+    }
+
+    // En coordenadas locales de la rampa el cubo mide 1: abajo del cubo es atravesarla, arriba es subirla.
+    void CheckZombieOnRamp(Vector3 position)
+    {
+        foreach (var ramp in ramps)
+        {
+            if (!ramp) continue;
+            Vector3 local = ramp.InverseTransformPoint(position);
+            if (Mathf.Abs(local.x) > 0.45f || Mathf.Abs(local.z) > 0.45f) continue;
+            if (local.y < -0.5f) zombiesUnderRamp++;
+            else zombiesOnRamp++;
+        }
     }
 
     void AddClip(string who, Animator a)
@@ -1804,6 +1831,8 @@ public class NightShift_BotPlay : MonoBehaviour
         bool onMesh = NavMesh.SamplePosition(player.position, out NavMeshHit from, 4f, NavMesh.AllAreas);
         var sb = new System.Text.StringBuilder($"sin balas en {player.position:0.0}, navmesh {(onMesh ? from.position.ToString("0.0") : "no")}, meta {(pickupGoal ? pickupGoal.name : "ninguna")}, vivos {(Zombies_Manager.Instance ? Zombies_Manager.Instance.AliveCount : -1)}, cajas:");
         var probe = new NavMeshPath();
+        foreach (var z in FindObjectsByType<Zombie_Controller>(FindObjectsSortMode.None))
+            if (!z.IsDead) sb.Append($" zombie {z.type}@{z.transform.position:0.0} camino {(z.agent && z.agent.enabled ? z.agent.pathStatus.ToString() : "sin agente")};");
         foreach (var k in pickups)
         {
             if (!k) continue;
@@ -2036,7 +2065,8 @@ public class NightShift_BotPlay : MonoBehaviour
     {
         if (!tz || tz.type == ZombieType.Tanque || Object_Hitbox.BarricadeStanding) return false;
         bool proof = cur.meleeHits == 0 && hp.Health > 55f && tDist < 10f && targetLOS;
-        bool forced = AllWeaponsEmpty();
+        // Como una persona: sin balas va por la caja que tenga a la mano; solo se lanza a golpes contra quien ve y no hay caja.
+        bool forced = AllWeaponsEmpty() && targetLOS && (!pickupGoal || tDist < 3f);
         if (!proof && !forced) return false;
         holdFire = proof && !forced;
         if (tDist > 1.0f) ApplyMove(Flat(tz.transform.position - player.position), false);
@@ -2325,6 +2355,7 @@ public class NightShift_BotPlay : MonoBehaviour
 
         r.AppendLine($"Animaciones vistas: {string.Join(", ", seenClips)}");
         r.AppendLine($"Muestras con avisos del HUD encimados: {overlappedNotices}");
+        r.AppendLine($"Muestras de zombies sobre una rampa: {zombiesOnRamp} · debajo de una rampa: {zombiesUnderRamp}");
         r.AppendLine();
 
         r.AppendLine($"=== Fallas ({fallas}) ===");

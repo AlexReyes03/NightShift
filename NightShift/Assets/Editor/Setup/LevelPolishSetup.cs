@@ -412,6 +412,16 @@ public static class LevelPolishSetup
 
     // ------------------------------------------------------------------ NavMesh
 
+    // Solo vuelve a hornear el Nivel 3, sin regenerar el acabado. Batch: -executeMethod LevelPolishSetup.RebakeNivel3
+    public static void RebakeNivel3()
+    {
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Nivel_3.unity");
+        Rebake(scene);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+        UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+    }
+
     static void Rebake(Scene scene)
     {
         var surface = Object.FindFirstObjectByType<NavMeshSurface>();

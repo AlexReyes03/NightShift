@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -63,6 +64,28 @@ public static class NightShiftVerify
     // ¿Se puede llegar caminando a cada objetivo? Calcula caminos por el NavMesh desde donde aparece el jugador
     // hasta cada marcador importante de cada nivel. Batch: -executeMethod NightShiftVerify.CheckReachability
     [MenuItem("NightShift/Check Reachability")]
+    // Cada rampa debe tener NavMesh encima y ninguno debajo, o los zombies la atravesarían.
+    // Batch: -executeMethod NightShiftVerify.CheckRamps
+    public static void CheckRamps()
+    {
+        int problems = 0;
+        foreach (var name in new[] { "Nivel_2", "Nivel_3" })
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene($"Assets/Scenes/{name}.unity");
+            foreach (var ramp in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name == "Rampa"))
+                foreach (var along in new[] { -2.5f, -1f, 0f, 1f })
+                {
+                    Vector3 top = ramp.position + ramp.right * along + ramp.up * 0.2f;
+                    bool over = UnityEngine.AI.NavMesh.SamplePosition(top, out _, 0.5f, UnityEngine.AI.NavMesh.AllAreas);
+                    bool under = UnityEngine.AI.NavMesh.SamplePosition(new Vector3(top.x, 0f, top.z), out _, 0.5f, UnityEngine.AI.NavMesh.AllAreas);
+                    if (!over || under) problems++;
+                    Debug.Log($"[Ramp] {name} {ramp.parent.name} a {along} m: encima {over}, debajo {under}");
+                }
+        }
+        Debug.Log($"[Ramp] Resultado: {problems} problemas");
+        EditorApplication.Exit(problems == 0 ? 0 : 1);
+    }
+
     public static void CheckReachability()
     {
         string[] levels = { "Assets/Scenes/Nivel_Game.unity", "Assets/Scenes/Nivel_2.unity", "Assets/Scenes/Nivel_3.unity" };

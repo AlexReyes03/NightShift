@@ -226,10 +226,14 @@ Solo se activan con un argumento de línea de comandos; en un juego normal no ha
 | `-nightshiftFull <carpeta>` | `NightShift_FullRunTest` | Título → tutorial (sin los disparos) → Nivel 1 (incluye morir y reintentar desde checkpoint) → Nivel 2 → Nivel 3 con jefe y reintento contra él → victoria final → menú | capturas + `full_report.txt` |
 | `-nightshiftFull <carpeta> -nightshiftRealtime` | `NightShift_FullRunTest` | La misma prueba a velocidad normal, para obtener un tiempo mínimo por nivel | Tiempos en el log |
 | `-nightshiftPerf <carpeta>` | `NightShift_PerfTest` | Mide FPS en los 3 niveles con todas las oleadas, sin VSync | `perf_report.txt` |
+| `-nightshiftTrappedTest <carpeta>` | `NightShift_TrappedTest` | En el Nivel 2, jugador sin balas junto a un edificio y zombie sin camino: comprueba que el zombie recupera la ruta y llega, y dónde cae la caja de emergencia | `trapped_report.txt` |
+| `-nightshiftRampTest <carpeta>` | `NightShift_RampTest` | En las 2 rampas del Nivel 3, jugador a media subida y zombie al pie: cuenta cuadros sobre y debajo de la rampa | `ramp_report.txt` |
 | `-nightshiftPoses <carpeta>` | `NightShift_PoseTest` | Dibuja 5 estados de animación en 8 cuadros con el Animator real. Cambia el guardado | `poses.png` |
 | `-nightshiftBot <carpeta> -nightshiftBotDifficulty Facil\|Normal\|Dificil -nightshiftBotSeed n` | `NightShift_BotPlay` | Juega la campaña desde el título con teclado y ratón virtuales (`InputSystem.QueueStateEvent`): sin atajos, con el daño real, y registra muertes, munición, armas y jefe. No sustituye a personas: no mide comodidad, orientación ni diversión | capturas, `bot_log.txt`, `bot_report.txt` |
 
 Ambas cuentan los `Error`/`Exception` del log y cierran con código 0 si no hubo ninguno. Empiezan con `Menu_Title.Play()`, que llama `SaveSystem.NewGame`: **borran el guardado** de esa máquina.
+
+En el editor, `NightShiftVerify.CheckRamps` comprueba que las rampas de los Niveles 2 y 3 tengan NavMesh encima y no debajo, y `LevelPolishSetup.RebakeNivel3` vuelve a generar el NavMesh del Nivel 3.
 
 La prueba completa camina con `CharacterController.Move` siguiendo el NavMesh (`WalkTo`), con colisiones reales: si no llega, lo registra como falla y solo entonces se teletransporta. Dispara y recarga cada arma recogida (`ExerciseWeapon`) y falla si la reja del Nivel 2 se puede rodear (`CheckGateBlocks`). Sus límites: no apunta, mata zombies y baja la vida del jefe llamando a sus métodos, mantiene vivo al jugador, acelera las oleadas ×4 y llama a los métodos de los menús sin pulsar botones.
 

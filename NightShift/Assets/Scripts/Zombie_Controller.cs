@@ -237,9 +237,34 @@ public class Zombie_Controller : MonoBehaviour
     Vector3 trappedAnchor;
     float trappedSince;
 
+    // También cuenta el que se mueve pero no tiene camino: separado del jugador por una pared, lo sigue de un lado
+    // a otro sin llegar nunca, y la regla de los 20 s en el mismo lugar no lo detecta.
+    const float NoPathSeconds = 10f;
+    float noPathSince;
+    float nextNoPathCheck;
+
     void CheckTrapped(float dist)
     {
         bool waitingOnPurpose = HasBarricadeGoal || !PlayerAlive || state == State.Attack || dist <= stats.attackRange + 0.5f;
+        if (waitingOnPurpose) noPathSince = Time.time;
+        else if (Time.time >= nextNoPathCheck)
+        {
+            nextNoPathCheck = Time.time + 1f;
+            if (PathToPlayerComplete()) noPathSince = Time.time;
+            else if (Time.time - noPathSince >= NoPathSeconds && zombies_Manager && AgentReady)
+            {
+                noPathSince = Time.time;
+                if (zombies_Manager.RelocateToReachable(this, player.position))
+                {
+                    trappedAnchor = transform.position;
+                    trappedSince = Time.time;
+                    provoked = true;
+                    StartChase();
+                    return;
+                }
+            }
+        }
+
         if (waitingOnPurpose || (transform.position - trappedAnchor).sqrMagnitude > 4f)
         {
             trappedAnchor = transform.position;
@@ -725,6 +750,7 @@ public class Zombie_Controller : MonoBehaviour
         nextTickTime = 0f;
         nextPathCheck = 0f;
         wakeTime = Time.time + wakeUpDelay;
+        noPathSince = Time.time;
 
         foreach (var col in GetComponentsInChildren<Collider>(true)) col.enabled = true;
         if (animator)

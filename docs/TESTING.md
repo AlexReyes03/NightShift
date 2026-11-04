@@ -11,26 +11,30 @@ Registro de pruebas, problemas y correcciones de Night Shift v1.3 (GDD, sección
 | Bot | Juega la campaña con entrada simulada de teclado y ratón, con puntería imperfecta (unos 60 % de precisión) y reporte por nivel | `Dev/NightShift_BotPlay.cs`, `-nightshiftBot` |
 | Rendimiento | Abre los 3 niveles, lanza oleadas y mide FPS | `Dev/NightShift_PerfTest.cs`, `-nightshiftPerf` |
 | Poses | Dibuja 5 animaciones en 8 cuadros con el Animator real, dentro del build. Cambia el guardado: hay que restaurarlo después | `Dev/NightShift_PoseTest.cs`, `-nightshiftPoses` |
+| Zombie sin camino | En el punto del atasco del Nivel 2: jugador sin balas junto al edificio y zombie sin ruta. Comprueba que recupera el camino, que llega y que la caja de emergencia se puede recoger | `Dev/NightShift_TrappedTest.cs`, `-nightshiftTrappedTest` |
+| Rampas | En cada rampa del Nivel 3: jugador a media subida y zombie al pie. Cuenta los cuadros sobre y debajo de la rampa | `Dev/NightShift_RampTest.cs`, `-nightshiftRampTest` |
 
 Trazabilidad contra el GDD y la rúbrica: `TRAZABILIDAD.md`. Un bot no sustituye a personas: comprueba que las mecánicas funcionan y da datos de balance de un jugador artificial, pero no mide comodidad, orientación ni diversión.
 
 ## Última batería (3 de noviembre de 2026)
 
-Se recompilaron los builds de macOS y Windows con el código final y se repitió todo sobre ellos.
+Se recompilaron los builds de macOS y Windows y se repitió todo sobre ellos. Después se agregó la prueba de rampas, que no cambia el juego: se recompilaron ambos builds y se repitió la prueba corta en macOS y Wine, con 0 errores.
 
 | Prueba | Resultado |
 |---|---|
 | Builds de macOS y Windows | Correctos (código de salida 0); `NightShift_Windows.zip` regenerado |
-| Verify Project y alcance del NavMesh | 0 scripts faltantes y 0 problemas en los 25 puntos de aparición. 39 marcadores alcanzables; `Marker_Exit` del Nivel 2 da camino parcial porque la reja sigue cerrada. Con la reja abierta, el bot y la prueba completa llegan a la salida |
+| Verify Project y alcance del NavMesh | 0 scripts faltantes y 0 problemas en los 25 puntos de aparición. 39 marcadores alcanzables; `Marker_Exit` del Nivel 2 da camino parcial porque la reja sigue cerrada; con la reja abierta, el bot y la prueba completa llegan. `CheckRamps`: 0 problemas en las 4 rampas |
 | Corta, macOS | 0 errores y excepciones |
 | Juego completo, macOS | 0 errores, 0 fallas, 23 de 23 recogibles alcanzados caminando con colisiones y salto reales |
 | `.exe` de Windows con Wine, sin gráficos | Corta: 0 errores. Juego completo: 0 errores, 0 fallas, 23 de 23 recogibles |
 | Bot Normal (semillas 61 y 62) | Campaña ganada, 0 fallas, 0 excepciones |
-| Bot Difícil (semillas 63, 65 y 66) | Campaña ganada las 3 veces, con 7, 6 y 3 reintentos en el Nivel 3 (de 8). 0 excepciones. La semilla 66 registró un atasco de 15 s en combate hacia un botiquín en un andamio, y siguió |
+| Bot Difícil (semillas 63, 65, 66 dos veces y 67) | Campaña ganada las 5 veces, con 5, 2, 3, 5 y 1 reintentos en el Nivel 3 (de 8). 0 excepciones. Una corrida con la semilla 66 registró 3 atascos de 15 s en el Nivel 2 y siguió (ver problemas abiertos) |
 | Bot Fácil (semilla 64) | Campaña ganada, 0 fallas, 0 excepciones |
-| Animaciones en juego | El bot muestrea el Animator cada 0.1 s. Carrera del zombie, embestida y golpe del jefe: vistos en las 6 campañas. Aturdido: en 5 de 6; en la semilla 66 el jefe no chocó con ningún pilar. `-nightshiftPoses` muestra poses distintas por estado. Es un muestreo: nadie del equipo ha juzgado todavía cómo se ven |
-| Avisos del HUD | 0 muestras con avisos encimados en las 6 campañas |
-| Audio medido | Todos los clips asignados. Nivel máximo de salida por escena entre 0.06 y 0.45 en las dos plataformas, sin saturar. Es una medición: nadie lo ha escuchado todavía |
+| Animaciones en juego | El bot muestrea el Animator cada 0.1 s. Carrera del zombie, embestida y golpe del jefe: vistos en las 8 campañas. Aturdido: en 7 de 8; en la semilla 62 el jefe no chocó con ningún pilar. `-nightshiftPoses` no se repitió en esta batería: no se tocaron animaciones |
+| Avisos del HUD | 0 muestras con avisos encimados en las 8 campañas |
+| Zombie sin camino (macOS) | 0 fallas. Recuperó el camino a los 8.7 s y llegó a los 31.8 s; caja de emergencia a nivel del suelo y con ruta. La causa quedó reproducida: desde la cámara, 193 de 200 puntos caían en el piso superior; desde los pies, 0 |
+| Rampas (macOS) | 0 fallas. Con el jugador a media subida, el zombie subió por las 2 rampas del Nivel 3 (98 y 101 cuadros encima, 0 debajo) y llegó en 4.1 y 4.8 s. Las 8 campañas: 688 muestras de zombies sobre una rampa y 0 debajo, sin distinguir nivel |
+| Audio medido | Todos los clips asignados, según la prueba completa de las dos plataformas. Es una medición: nadie lo ha escuchado todavía |
 
 Una sesión aparte con ratón y teclado reales sobre un build anterior (mismo menú y flujo) recorrió Créditos, Opciones, Nueva partida, tutorial, recarga, salto, pausa, Nivel 1 y Continuar.
 
@@ -38,35 +42,41 @@ Una sesión aparte con ratón y teclado reales sobre un build anterior (mismo me
 
 | Dificultad (semilla) | Duración | Bajas | Vida mínima de la barricada (de 300) | Segundos sin munición | Munición de pistola al terminar |
 |---|---|---|---|---|---|
-| Fácil (64) | 2:38 | 83 | 254 | 0 | 90 % |
-| Normal (61) | 2:41 | 63 | 174 | 0 | 87 % |
-| Normal (62) | 2:40 | 67 | 238 | 0 | 95 % |
-| Difícil (63) | 2:49 | 57 | 129 | 14 | 0 % |
-| Difícil (65) | 2:48 | 53 | 123 | 15 | 32 % |
-| Difícil (66) | 2:44 | 47 | 51 | 23 | 16 % |
+| Fácil (64) | 3:04 | 89 | 288 | 0 | 88 % |
+| Normal (61) | 2:42 | 65 | 166 | 0 | 17 % |
+| Normal (62) | 2:43 | 66 | 190 | 1 | 89 % |
+| Difícil (63) | 2:48 | 52 | 0 (cayó) | 30 | 24 % |
+| Difícil (65) | 2:51 | 53 | 45 | 15 | 0 % |
+| Difícil (66) | 2:47 | 51 | 102 | 20 | 0 % |
+| Difícil (66, repetida) | 2:48 | 55 | 105 | 16 | 6 % |
+| Difícil (67) | 2:42 | 51 | 66 | 14 | 0 % |
 
 ### Duración y muertes en toda la campaña
 
 | Nivel | Duración del bot | Muertes no provocadas en Normal |
 |---|---|---|
-| Nivel 1 | 2:38–2:49 | 0 |
-| Nivel 2 | 3:33–4:39 | 0 |
-| Nivel 3 | 2:20–3:05 en Normal y Fácil, 4:55–7:29 en Difícil | 1 |
+| Nivel 1 | 2:42–3:04 | 0 |
+| Nivel 2 | 3:22–4:07 en Normal y Fácil, 4:04–7:40 en Difícil | 0 |
+| Nivel 3 | 2:36–2:48 en Normal y Fácil, 3:43–5:43 en Difícil | 1 |
 
 ### Uso de armas (% de bajas, meta del GDD: 20 % cada una)
 
 | Corrida | Pistola | Escopeta | Rifle |
 |---|---|---|---|
-| Normal (61) | 51 % | 29 % | 20 % |
-| Normal (62) | 47 % | 26 % | 27 % |
-| Difícil (63) | 52 % | 14 % | 33 % |
-| Difícil (65) | 56 % | 15 % | 29 % |
-| Difícil (66) | 55 % | 27 % | 18 % |
-| Fácil (64) | 56 % | 17 % | 27 % |
+| Normal (61) | 53 % | 21 % | 26 % |
+| Normal (62) | 53 % | 12 % | 34 % |
+| Difícil (63) | 51 % | 15 % | 34 % |
+| Difícil (65) | 55 % | 15 % | 29 % |
+| Difícil (66) | 43 % | 34 % | 24 % |
+| Difícil (66, repetida) | 65 % | 17 % | 18 % |
+| Difícil (67) | 44 % | 28 % | 28 % |
+| Fácil (64) | 56 % | 19 % | 25 % |
 
 ### Sensibilidad con peor puntería
 
-El bot normal acierta 62–69 %, y una persona puede acertar menos. Se repitieron 6 campañas con el mismo build, pidiendo 40–50 % de precisión. El bot no llegó a esa cifra: su error tiene un tope y a corta distancia sigue acertando. En el Nivel 1 logró 51–61 %. Los reintentos no los limita el juego: el tope de 8 es del bot y aquí se subió a 30–40 en tres campañas.
+Estos datos son de un build anterior a la corrección de la caja de emergencia y de los zombies sin camino.
+
+El bot normal acierta 62–69 %, y una persona puede acertar menos. Se repitieron 6 campañas, pidiendo 40–50 % de precisión. El bot no llegó a esa cifra: su error tiene un tope y a corta distancia sigue acertando. En el Nivel 1 logró 51–61 %. Los reintentos no los limita el juego: el tope de 8 es del bot y aquí se subió a 30–40 en tres campañas.
 
 | Dificultad (semilla, precisión pedida) | Campaña | Precisión en el Nivel 1 | Pistola al terminar el Nivel 1 | Muertes no provocadas en el Nivel 3 | Armas: pistola / escopeta / rifle |
 |---|---|---|---|---|---|
@@ -90,6 +100,8 @@ Nivel 2, el más pesado, después de simplificar colliders. Media y Baja se midi
 | Baja | 411–649 | 98–133 | 468–740 / 147–223 |
 | Media (por defecto) | 277–532 | 85–146 | 284–297 / 85–90 |
 | Alta | 181–277 | 67–89 | 165–194 / 59–60 |
+
+En la última batería, con el código final, el Nivel 2 dio 481 / 181 en Baja, 299 / 123 en Media y 257 / 77 en Alta (promedio / 1 %), dentro de esos rangos salvo el 1 % de Baja, que salió mejor. Los cambios en los zombies no bajaron los FPS de forma visible.
 
 **La simplificación no demuestra una mejora de FPS.** Una corrida en Media dio 532, pero las otras dos dieron 277–279, igual que antes. La variación entre corridas es mayor que cualquier diferencia. En Alta el 1 % más bajo subió a 67–89, y en Baja bajó a 98–133: con tan pocas corridas no se puede atribuir ninguno de los dos cambios a los colliders.
 
@@ -117,17 +129,20 @@ Nivel 2, el más pesado, después de simplificar colliders. Media y Baja se midi
 | La primera simplificación de colliders del Nivel 2 (1,292 objetos) cerró un hueco de una barrera rota: el bot se atoró 40 y 50 veces en Difícil | Bot | Se restauraron las escenas y se repitió con reglas más seguras: se conservan barreras y escombros, y ningún objeto se simplifica si su caja cubre zona caminable (531 objetos en el Nivel 2, 108 en el Nivel 3) |
 | El corredor usaba el clip de caminar acelerado y el jefe reutilizaba clips | Auditoría contra la rúbrica | Estado de carrera con transición por velocidad; embestida, aturdido y golpe propios del jefe. Carrera y embestida se generan a partir de `Walking_2` |
 | La estática del radio tapaba el encabezado y "Oleada" podía encimarse con "Checkpoint" | Auditoría contra la rúbrica | Estática máxima de α 0.20; cada aviso espera a que el otro termine, con 0.2 s de margen |
+| El Nivel 2 se quedó 30 min en "Elimina a los infectados restantes (1)" en 1 de 6 campañas: el bot, sin balas, empujaba una pared | Bot, semilla 66 | La caja de emergencia se calculaba desde la cámara y, junto a un edificio, caía en el piso superior, inalcanzable: ahora se calcula desde los pies. Un zombie con 10 s sin camino regresa a un punto de aparición con ruta (`RelocateToReachable`). El bot ya va por la caja. No se confirmó que ese último zombie estuviera sin camino: su posición no quedó registrada; ahora el registro la guarda |
+| El NavMesh del Nivel 3 estaba desactualizado: las 2 rampas de los andamios no tenían zona caminable y el suelo debajo sí. Causaba el atasco del bot a media rampa | Revisión de los puntos débiles | `LevelPolishSetup.RebakeNivel3`. `CheckRamps` lo revisa en las 4 rampas y `-nightshiftRampTest` lo comprueba en juego |
 
 ## Problemas abiertos
 
 | Problema | Estado |
 |---|---|
-| El bot tuvo 1 atasco de 15 s en 6 campañas, a media rampa de un andamio del Nivel 3 (Difícil). Causa comprobada: las rampas de los andamios del Nivel 3 no tienen NavMesh, y desde ahí la ruta manda de regreso al pie. El jugador sube caminando (la prueba completa llega a las dos cajas) y las rampas del Nivel 2 sí tienen NavMesh. Un zombie podría entrar bajo la rampa si el jugador se queda a media subida: no se ha visto en juego | No se tocó: rehornear usaría los colliders simplificados y arriesga el nivel. Revisar con jugadores |
+| Una campaña en Difícil (semilla 66) tuvo 3 atascos de 15 s en el Nivel 2, pegado a un poste, una cerca y un árbol. Las otras 7 tuvieron 0. El bot se recuperó solo y ganó. No se sabe si influyó que ahora camine más hacia las cajas | Sin corregir; revisar al jugar el Nivel 2 |
+| Un zombie sin camino desaparece y regresa desde un punto de aparición. Se escoge el lugar con las reglas de aparición, pero nadie ha visto cómo se nota al jugar. Si el jugador está sobre un auto o una caja, no se mueve | Revisar con jugadores |
 | En Normal la pistola termina el Nivel 1 entre 0 % y 95 % con las mismas semillas, según la batería, y el bot no muere ahí salvo a propósito. La meta del GDD es de 2–4 muertes y 10–30 %. Con la barricada en pie los zombies no atacan al jugador, así que en el Nivel 1 las muertes no pueden medir la dificultad | Medir con jugadores; ajustar con `Zombies_Manager.EmergencyAmmoInterval` y `walkerAmmoDropChance` |
-| La escopeta llega a 26–29 % de las bajas en Normal, pero a 14–17 % en Fácil y en 2 de 3 corridas en Difícil. El rifle queda en 18 % en una corrida en Difícil | Medir con jugadores |
+| La escopeta queda entre 12 y 34 % de las bajas y bajo la meta de 20 % en 5 de 8 corridas. El rifle queda en 18 % en una corrida en Difícil | Medir con jugadores |
 | Difícil es exigente: con la puntería normal el bot usó hasta 7 reintentos en el Nivel 3, y con peor puntería murió 10–12 veces. Ganó todas las campañas. El juego no limita los reintentos y el jefe conserva su fase | Medir con jugadores |
 | El Nivel 2 sigue pesado: 4,762 `MeshCollider` (antes 5,293), 2.99 millones de triángulos de colisión (antes 3.28) y 28 luces. La reducción no demostró una mejora de FPS. En Alta el 1 % más bajo queda en 67–89 FPS en la Mac con M5 Pro | Medir en la PC de gama media |
-| Un corredor quedó quieto más de 20 s junto a unos contenedores del Nivel 2, en 1 de 30 campañas registradas. A los 20 s `CheckTrapped` lo reubica | Sin corregir; ocurrió una sola vez |
+| Un corredor quedó quieto más de 20 s junto a unos contenedores del Nivel 2, en 1 de 30 campañas anteriores a esta batería. A los 20 s `CheckTrapped` lo reubica. En las 8 campañas de esta batería no se repitió | Sin corregir; ocurrió una sola vez |
 | En una campaña con peor puntería el bot mató al jefe sin ver la invocación de corredores: moría antes de los 20 s de fase 2 y el contador se reinicia al reintentar. No es un error, pero un jugador así no vería esa mecánica | Sin cambio; revisar con jugadores |
 | Aviso de Unity "Failed to create agent" al cargar el Nivel 3. No genera excepciones | Sin corregir |
 
