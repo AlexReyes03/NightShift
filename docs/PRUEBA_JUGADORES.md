@@ -23,6 +23,8 @@ Se hace una sola vez, antes de la sesión.
 | Se completa el tutorial y el Nivel 1 | | |
 | Guardar, salir y "Continuar" funcionan | | |
 | Pantalla completa y calidad cambian bien | | |
+| Al conectar un control compatible con Xbox, el juego responde sin instalar nada | | |
+| Con control: botones de la tabla del README, menús y comodidad al apuntar | | |
 
 **Medición de FPS.** En una terminal, dentro de la carpeta del juego:
 

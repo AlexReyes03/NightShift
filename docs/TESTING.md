@@ -105,6 +105,22 @@ En la última batería, con el código final, el Nivel 2 dio 481 / 181 en Baja, 
 
 **La simplificación no demuestra una mejora de FPS.** Una corrida en Media dio 532, pero las otras dos dieron 277–279, igual que antes. La variación entre corridas es mayor que cualquier diferencia. En Alta el 1 % más bajo subió a 67–89, y en Baja bajó a 98–133: con tan pocas corridas no se puede atribuir ninguno de los dos cambios a los colliders.
 
+## Soporte para control (3 de noviembre de 2026)
+
+Se agregó el control de juego a la lectura de entradas y a los menús. Sobre los builds nuevos se repitió lo siguiente. La prueba con control virtual se corrigió después para correr a 60 FPS, y se repitieron esa prueba y la corta en macOS sobre el build resultante.
+
+| Prueba | Resultado |
+|---|---|
+| Control virtual, macOS (`-nightshiftGamepadTest`) | 47 comprobaciones, 0 fallas, 0 excepciones |
+| Control virtual, `.exe` de Windows con Wine, sin gráficos | 0 fallas, 0 excepciones, a 60 FPS |
+| Teclado y ratón, bot en Fácil, Normal y Difícil (semillas 73, 71 y 72) | 3 de 3 campañas ganadas, 0 fallas, 0 atascos, 0 avisos del HUD encimados |
+| Corta y juego completo, macOS | 0 errores y excepciones |
+| Corta, `.exe` de Windows con Wine, antes del ajuste a la prueba de control | 0 errores y excepciones |
+| Verificación de escenas, alcance, puntos de aparición y rampas | Terminó sin errores: 0 scripts faltantes, 0 problemas en 25 puntos de aparición y 0 en rampas |
+| Control real Acer NGR200 en macOS | Por USB se leyeron palancas, gatillos y algunos botones (X, Y, B y cruz a la izquierda). Unity recibió el control por el puente. Falta que una persona confirme cada acción en juego |
+
+**Falla encontrada al probar:** en Wine sin gráficos, a miles de cuadros por segundo, fallaron el salto y usar un objeto porque 4 cuadros no alcanzaban para un paso de física. A 60 FPS pasan. Con esto no se comprobó el salto a esos FPS con teclado ni con control; un jugador normal no llega ahí con VSync.
+
 ## Problemas encontrados y correcciones
 
 | Problema | Cómo se encontró | Corrección |
@@ -144,6 +160,7 @@ En la última batería, con el código final, el Nivel 2 dio 481 / 181 en Baja, 
 | El Nivel 2 sigue pesado: 4,762 `MeshCollider` (antes 5,293), 2.99 millones de triángulos de colisión (antes 3.28) y 28 luces. La reducción no demostró una mejora de FPS. En Alta el 1 % más bajo queda en 67–89 FPS en la Mac con M5 Pro | Medir en la PC de gama media |
 | Un corredor quedó quieto más de 20 s junto a unos contenedores del Nivel 2, en 1 de 30 campañas anteriores a esta batería. A los 20 s `CheckTrapped` lo reubica. En las 8 campañas de esta batería no se repitió | Sin corregir; ocurrió una sola vez |
 | En una campaña con peor puntería el bot mató al jefe sin ver la invocación de corredores: moría antes de los 20 s de fase 2 y el contador se reinicia al reintentar. No es un error, pero un jugador así no vería esa mecánica | Sin cambio; revisar con jugadores |
+| No se han confirmado en juego los botones físicos de un control real, la detección en Windows ni la comodidad al apuntar con palanca. No hay ayuda de puntería | Probar con personas |
 | Aviso de Unity "Failed to create agent" al cargar el Nivel 3. No genera excepciones | Sin corregir |
 
 ## Pendiente
@@ -154,6 +171,7 @@ En la última batería, con el código final, el Nivel 2 dio 481 / 181 en Baja, 
 | Medir FPS en una PC de gama media | Equipo | `PRUEBA_JUGADORES.md` |
 | Prueba con 6 a 8 jugadores externos | Equipo | `PRUEBA_JUGADORES.md`; copiar aquí el resumen |
 | Revisar el audio de oído | Equipo | `PRUEBA_JUGADORES.md` |
+| Probar un control real: botones en juego, comodidad al apuntar y detección en Windows sin puente | Equipo | `PRUEBA_JUGADORES.md` |
 
 ### Resultados con jugadores
 

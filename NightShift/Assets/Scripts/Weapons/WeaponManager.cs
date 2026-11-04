@@ -69,22 +69,23 @@ public class WeaponManager : MonoBehaviour
     {
         if (!FPS_PlayerController.InputEnabled) return;   // pausa
         var kb = Keyboard.current;
-        var mouse = Mouse.current;
-        if (kb == null || mouse == null) return;
 
-        // Cambio de arma: 1 / 2 / 3 o rueda del ratón.
-        if (kb.digit1Key.wasPressedThisFrame) SwitchTo(WeaponType.Pistola);
-        if (kb.digit2Key.wasPressedThisFrame) SwitchTo(WeaponType.Escopeta);
-        if (kb.digit3Key.wasPressedThisFrame) SwitchTo(WeaponType.Rifle);
-        float scroll = mouse.scroll.ReadValue().y;
-        if (scroll < 0f) Cycle(+1);       // rueda hacia abajo: siguiente arma
-        else if (scroll > 0f) Cycle(-1);  // rueda hacia arriba: anterior
+        // Cambio de arma: 1 / 2 / 3, rueda del ratón o L1 / R1.
+        if (kb != null)
+        {
+            if (kb.digit1Key.wasPressedThisFrame) SwitchTo(WeaponType.Pistola);
+            if (kb.digit2Key.wasPressedThisFrame) SwitchTo(WeaponType.Escopeta);
+            if (kb.digit3Key.wasPressedThisFrame) SwitchTo(WeaponType.Rifle);
+        }
+        float scroll = GameInput.MouseScroll;
+        if (scroll < 0f || GameInput.NextWeapon) Cycle(+1);       // rueda hacia abajo: siguiente arma
+        else if (scroll > 0f || GameInput.PreviousWeapon) Cycle(-1);  // rueda hacia arriba: anterior
 
-        if (kb.rKey.wasPressedThisFrame) TryReload();
+        if (GameInput.Reload) TryReload();
 
         // Disparo: un clic por disparo, o mantener presionado en armas automáticas (rifle).
-        bool pressed = mouse.leftButton.wasPressedThisFrame;
-        bool held = mouse.leftButton.isPressed;
+        bool pressed = GameInput.FirePressed;
+        bool held = GameInput.FireHeld;
         if (!held) dryFireLatched = false;
         var weapon = CurrentWeapon;
         if (weapon && (weapon.data.automatic ? held : pressed)) TryFire();

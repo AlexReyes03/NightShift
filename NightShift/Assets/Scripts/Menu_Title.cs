@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 // Menú principal (Nivel_Title): Nueva partida, Continuar (si hay guardado), Opciones, Créditos y Salir.
@@ -30,9 +29,8 @@ public class Menu_Title : MonoBehaviour
 
     void Update()
     {
-        // Esc regresa al menú desde Opciones o Créditos.
-        var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame)
+        // Esc o B regresa al menú desde Opciones o Créditos.
+        if (GameInput.MenuBack)
         {
             if (newGameDialog) newGameDialog.Close();
             else ShowMain();

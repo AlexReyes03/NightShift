@@ -19,6 +19,7 @@ public class NewGameDialog : MonoBehaviour
         root.SetAsLastSibling();   // encima del resto del menú
         var dialog = root.gameObject.AddComponent<NewGameDialog>();
         dialog.onConfirm = onConfirm;
+        GamepadMenus.ModalRoot = root;   // con control, la selección se queda en el diálogo
 
         var bg = UIFactory.CreateImage("Fondo", root, new Color(0f, 0f, 0f, 0.85f));
         bg.raycastTarget = true;   // bloquea los botones del menú de atrás

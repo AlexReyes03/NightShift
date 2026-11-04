@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Tecla E para usar objetos (GDD §5 "Interactuar"): raycast desde el centro de la cámara a menos de 2.5 m.
 // Si lo que se mira tiene un Interactable, se muestra su texto con GameEvents.RaiseInteractPrompt
@@ -43,12 +42,11 @@ public class PlayerInteractor : MonoBehaviour
 
         current = canInteract ? FindTarget() : null;
 
-        var kb = Keyboard.current;
-        if (current && kb != null && kb.eKey.wasPressedThisFrame && !string.IsNullOrEmpty(current.Prompt))
+        if (current && GameInput.Interact && !string.IsNullOrEmpty(current.Prompt))
             current.Interact(this);
 
         // Después de usarlo el texto puede cambiar (puerta abierta, generador encendido...).
-        ShowPrompt(current ? current.Prompt : null);
+        ShowPrompt(current ? GameInput.FormatPrompt(current.Prompt) : null);
     }
 
     // Lo más cercano en la mira: si un objeto sólido sin Interactable está antes, lo tapa.

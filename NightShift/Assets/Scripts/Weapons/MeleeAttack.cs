@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Golpe cuerpo a cuerpo con la culata (GDD §5): tecla V, 40 de daño en un cono de 1.5 m,
 // empuja a los zombies hacia atrás, cooldown de 0.8 s. Se puede usar mientras se recarga o se cambia de arma.
@@ -34,8 +33,7 @@ public class MeleeAttack : MonoBehaviour
     void Update()
     {
         if (!FPS_PlayerController.InputEnabled) return;
-        var kb = Keyboard.current;
-        if (kb != null && kb.vKey.wasPressedThisFrame) Swing();
+        if (GameInput.Melee) Swing();
     }
 
     public void Swing()

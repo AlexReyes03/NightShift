@@ -67,6 +67,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 
 - **Windows:** el `.exe` compiló y pasó la prueba corta y la del juego completo con Wine en modo sin gráficos, con 0 excepciones. No se ha abierto con gráficos en un Windows real.
 - **Rendimiento:** se midió con `NightShift_PerfTest` (contador propio, sin VSync, 1920×1080, hasta 20 zombies activos) en una Mac con M5 Pro. Nivel 2, el más pesado: en Media (High de Unity, la calidad por defecto) 284–297 FPS de promedio y 85–90 en el 1 % más bajo; en Alta 165–194 y 59–60; en Baja 468–740 y 147–223. Es un equipo potente: falta la PC de gama media.
+- **Control:** las acciones y los menús se probaron con un control virtual. Aún falta confirmar los botones físicos, la comodidad al apuntar con palanca (no hay ayuda de puntería) y la detección en Windows con un control real.
 - **Jugadores:** no hay prueba externa con jugadores, así que el balance de munición y dificultad no está validado con personas. El bot indica que en la resistencia del Nivel 1 se gasta mucha munición si se dispara sin parar, y que la caja de emergencia ayuda.
 - **Duraciones:** falta cronometrar una partida humana. El bot, que juega con daño real, tardó 2:38–2:47 en el Nivel 1, 3:28–5:09 en el Nivel 2 y 2:35–8:12 en el Nivel 3 (lo más largo es Difícil con 7 reintentos). El GDD estima 3–5, 5–10 y 4–8 minutos para personas.
 - **Bot en Difícil:** ganó las 3 corridas de la última batería, con 7, 5 y 2 reintentos de 8 en el Nivel 3. Hubo 2 atascos de 15 s en las 6 campañas, ninguno bloqueante (ver `TESTING.md`).
@@ -81,7 +82,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 
 ## Área 1 · Jugador: movimiento, cámara y opciones
 
-**Archivos:** `FPS_PlayerController.cs`, `Weapons/CameraRecoil.cs`, `GameSettings.cs`, `Options_Panel.cs`. También conviene conocer `Player/PlayerHealth.cs` y `Player/PlayerDeathCamera.cs`.
+**Archivos:** `FPS_PlayerController.cs`, `Core/GameInput.cs`, `UI/GamepadMenus.cs`, `Weapons/CameraRecoil.cs`, `GameSettings.cs`, `Options_Panel.cs`. También conviene conocer `Player/PlayerHealth.cs` y `Player/PlayerDeathCamera.cs`.
 
 **Qué hace**
 - Mueve al jugador con `CharacterController`: 6 m/s caminando y 9 m/s corriendo, sin correr hacia atrás.
@@ -90,6 +91,7 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 - Agrega head bob desactivable, zoom del rifle (FOV 75°) y conversión del FOV horizontal de 90° a vertical.
 - `CameraRecoil` calcula retroceso y sacudida como una rotación aparte que se suma a la mirada.
 - Guarda las opciones en PlayerPrefs y las aplica antes de cargar la primera escena.
+- Acepta teclado y ratón o control sin elegir nada: `GameInput` los lee y `GamepadMenus` adapta menús y textos.
 
 **Conceptos clave:** `CharacterController.Move` con `deltaTime` · por qué el delta del ratón no lleva `deltaTime` · normalización con `ClampMagnitude` · jerarquía cuerpo/cámara y cuaterniones · suavizado exponencial `1 - e^(-k·dt)` · PlayerPrefs · propiedades con validación · `RuntimeInitializeOnLoadMethod`.
 
@@ -106,6 +108,10 @@ Dilas con honestidad. Son lo que todavía **no** se ha comprobado:
 7. **¿Cómo se guardan y validan las opciones?** Propiedades estáticas sobre PlayerPrefs con `Clamp` en el `set`, por ejemplo sensibilidad 0.2–3 en `GameSettings`. `ApplyOnStart` corre con `BeforeSceneLoad`. En `Options_Panel` la bandera `loading` evita volver a guardar mientras se llenan los controles.
 8. **¿Cómo funciona la armadura? Ejemplo con 40 de daño y 10 de armadura.** `absorbed = Min(Armor, amount · 0.5)` en `PlayerHealth.TakeDamage`: la armadura paga hasta la mitad y la vida paga el resto. Con 40 y 10, absorbe 10: la armadura queda en 0 y la vida baja 30. La vida se limita a 0 con `Max`.
 9. **¿Cómo funciona la cámara?** El cuerpo gira en Y y la cámara, hija del jugador, en X con límite de ±85°. El GDD da el FOV horizontal (90°) y Unity usa el vertical, así que se convierte con `Camera.HorizontalToVerticalFieldOfView` según la proporción de la pantalla. El zoom del rifle se suaviza con `1 − e^(−k·dt)`, que no depende de los FPS.
+
+10. **¿Cómo funciona con control y con teclado a la vez?** El juego no pregunta por el dispositivo, sino por la acción: `GameInput.Jump` es verdadero con Espacio o con A. `GamepadMenus` recuerda cuál se tocó al último, solo para cambiar los textos y seleccionar botones en los menús.
+11. **¿Por qué la palanca sí usa `deltaTime` y el ratón no?** El ratón entrega píxeles movidos en ese cuadro. La palanca entrega una posición que se traduce en velocidad (grados por segundo), así que hay que multiplicarla por el tiempo para que gire igual a cualquier FPS (`GameInput.StickLook`).
+12. **¿Por qué en Mac hace falta un puente?** El Acer NGR200 se conecta en modo XInput y macOS no lo reconoce. `puente_control.py` lo lee por USB y `NightShift_PadBridge` lo presenta como un `Gamepad`, así que el juego usa el mismo código. Es solo para probar; en Windows no debería hacer falta, aunque falta comprobarlo con un control real.
 
 ---
 

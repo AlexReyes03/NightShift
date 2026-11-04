@@ -1,9 +1,9 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 // Jugador en primera persona (GDD §5 movimiento y §15 cámara):
 //  - WASD para caminar (6 m/s), Shift para correr (9 m/s, no hacia atrás), Espacio para saltar, gravedad propia.
 //  - Ratón para mirar: el cuerpo gira en horizontal y la cámara en vertical (límite ±85°).
+//  - También con control de juego: ver GameInput.
 //  - Cámara a 1.7 m, FOV 90°, near clip 0.05, head bob desactivable y zoom del rifle (FOV 75°) con clic derecho.
 [RequireComponent(typeof(CharacterController))]
 public class FPS_PlayerController : MonoBehaviour
@@ -49,6 +49,7 @@ public class FPS_PlayerController : MonoBehaviour
     float bobPhase;
     Vector3 bobOffset;
     float currentFov;
+    bool sprintLatched;   // con control, L3 deja corriendo hasta soltar la palanca
 
     void Awake()
     {
@@ -72,47 +73,39 @@ public class FPS_PlayerController : MonoBehaviour
 
     void Update()
     {
-        var kb = Keyboard.current;
-        var mouse = Mouse.current;
-        if (kb == null || mouse == null) return;
-
-        if (InputEnabled) Look(mouse);
-        Move(kb);
+        if (InputEnabled) Look();
+        Move();
         // Al morir, la cámara la controla PlayerDeathCamera (si no, regresaría a estar de pie).
-        if (!(PlayerHealth.Instance && PlayerHealth.Instance.IsDead)) UpdateCamera(mouse);
+        if (!(PlayerHealth.Instance && PlayerHealth.Instance.IsDead)) UpdateCamera();
     }
 
     // --- Mirar ---
     // El delta del ratón ya es "pixeles en este frame", por eso no se multiplica por deltaTime.
-    void Look(Mouse mouse)
+    // La palanca es una velocidad: GameInput.StickLook sí lo usa.
+    void Look()
     {
-        Vector2 delta = mouse.delta.ReadValue() * (mouseSensitivity * GameSettings.Sensitivity);
+        Vector2 delta = (GameInput.MouseDelta * mouseSensitivity + GameInput.StickLook(Time.deltaTime, IsAiming))
+                        * GameSettings.Sensitivity;
         if (GameSettings.InvertY) delta.y = -delta.y;
         transform.Rotate(0f, delta.x, 0f);
         pitch = Mathf.Clamp(pitch - delta.y, minPitch, maxPitch);
     }
 
     // --- Caminar, correr, saltar y gravedad ---
-    void Move(Keyboard kb)
+    void Move()
     {
-        Vector2 input = Vector2.zero;
-        if (InputEnabled)
-        {
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) input.y += 1;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) input.y -= 1;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) input.x += 1;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) input.x -= 1;
-        }
-        input = Vector2.ClampMagnitude(input, 1f);
+        Vector2 input = InputEnabled ? GameInput.Move : Vector2.zero;
+        if (InputEnabled && GameInput.SprintStickPressed) sprintLatched = true;
+        if (input.y <= 0f) sprintLatched = false;
 
         // GDD: no se puede correr hacia atrás (solo si se avanza hacia adelante).
-        IsSprinting = InputEnabled && kb.leftShiftKey.isPressed && input.y > 0f;
+        IsSprinting = InputEnabled && (GameInput.SprintKey || sprintLatched) && input.y > 0f;
         IsMoving = input.sqrMagnitude > 0.01f && controller.isGrounded;
         float speed = IsSprinting ? sprintSpeed : walkSpeed;
         Vector3 move = (transform.right * input.x + transform.forward * input.y) * speed;
 
         if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;  // pegado al suelo
-        if (InputEnabled && controller.isGrounded && kb.spaceKey.wasPressedThisFrame)
+        if (InputEnabled && controller.isGrounded && GameInput.Jump)
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);              // v = √(2·g·h)
         verticalVelocity += gravity * Time.deltaTime;
         move.y = verticalVelocity;
@@ -121,7 +114,7 @@ public class FPS_PlayerController : MonoBehaviour
     }
 
     // --- Posición, rotación y FOV de la cámara ---
-    void UpdateCamera(Mouse mouse)
+    void UpdateCamera()
     {
         if (!cameraPivot) return;
         float dt = Time.deltaTime;
@@ -144,7 +137,7 @@ public class FPS_PlayerController : MonoBehaviour
 
         // Zoom: solo con el rifle equipado y manteniendo clic derecho.
         var weapons = WeaponManager.Instance;
-        IsAiming = InputEnabled && mouse.rightButton.isPressed && weapons
+        IsAiming = InputEnabled && GameInput.Aim && weapons
                    && weapons.Current == WeaponType.Rifle && !weapons.IsSwitching;
         float targetFov = IsAiming ? zoomFieldOfView : fieldOfView;
         currentFov = Mathf.Lerp(currentFov, targetFov, 1f - Mathf.Exp(-zoomSpeed * dt));

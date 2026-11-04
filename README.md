@@ -24,7 +24,7 @@ Reyes Vargas Isael Alejandro · Sánchez Pérez Miguel Ángel · Carrillo Juáre
 | **Unity Editor** | **6000.0.77f1** exactamente (la indicó el profesor). Otra versión reescribe cientos de archivos. |
 | Módulos de Unity Hub | Mac Build Support y/o Windows Build Support |
 | macOS con Apple Silicon | **Rosetta 2** instalado (`softwareupdate --install-rosetta`); Unity 6000.0 lo necesita |
-| Plataforma del juego | PC (Windows / macOS), teclado y ratón |
+| Plataforma del juego | PC (Windows / macOS), teclado y ratón o control |
 
 ## Abrir y jugar
 
@@ -38,19 +38,26 @@ cd NightShift && git checkout dev-mejoras
 
 ## Controles
 
-| Acción | Tecla |
-|---|---|
-| Moverse | **WASD** o flechas |
-| Mirar | Ratón (sensibilidad e invertir Y en Opciones) |
-| Disparar | Clic izquierdo (mantener con el rifle) |
-| Apuntar (zoom) | Clic derecho, solo con el rifle |
-| Recargar | **R** (también al disparar con el cargador vacío) |
-| Cambiar de arma | **1 / 2 / 3** o rueda del ratón |
-| Golpe con la culata | **V** |
-| Correr | **Shift** (solo hacia adelante) |
-| Saltar | **Espacio** |
-| Interactuar | **E** (generadores, puertas, tarjeta, llaves, armas) |
-| Pausa | **Esc** |
+| Acción | Teclado y ratón | Control |
+|---|---|---|
+| Moverse | **WASD** o flechas | Palanca izquierda |
+| Mirar | Ratón (sensibilidad e invertir Y en Opciones) | Palanca derecha (mismas opciones) |
+| Disparar | Clic izquierdo (mantener con el rifle) | **R2** (mantener con el rifle) |
+| Apuntar (zoom) | Clic derecho, solo con el rifle | **L2**, solo con el rifle |
+| Recargar | **R** (también al disparar con el cargador vacío) | **X** |
+| Cambiar de arma | **1 / 2 / 3** o rueda del ratón | **L1 / R1** |
+| Golpe con la culata | **V** | **B** |
+| Correr | **Shift** (solo hacia adelante) | Presionar la palanca izquierda (**L3**); dura hasta dejar de avanzar |
+| Saltar | **Espacio** | **A** |
+| Interactuar | **E** (generadores, puertas, tarjeta, llaves, armas) | **Y** |
+| Pausa | **Esc** | **Start** |
+| Menús | Ratón; **Esc** regresa | Cruz o palancas; **A** confirma y **B** regresa |
+
+No hay que elegir el dispositivo: se puede cambiar de uno a otro durante la partida y los textos de pantalla se ajustan solos.
+
+**Control en Windows:** Unity debería detectar un control compatible con Xbox al conectarlo. Todavía no se ha probado con uno real.
+
+**Control en Mac:** macOS no reconoce los controles USB en modo Xbox, como el Acer NGR200. Para probarlo, después de compilar `Builds/NightShift.app`, ejecuta `tools/control_mac/probar_en_mac.sh`, que abre el juego y lee el control por USB. La primera vez descarga dos paquetes de Python (`pyusb` y `libusb-package`). El script solo reconoce ese modelo: para otro, cambia `VENDOR` y `PRODUCT` en `puente_control.py`.
 
 ## Builds
 

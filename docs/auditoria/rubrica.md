@@ -40,7 +40,7 @@ Auditoría independiente de solo lectura. No se usó ninguna calificación anter
 | 1 | "un objetivo claro y una mecánica principal completamente funcional" | c8:107, 218, 151–157 | HUD de objetivo (`n1/08`, `n1/20`); `Weapons/Weapon.cs:63-86`; `Flow/LevelDirector.cs:106-120` | 5/5 | Objetivo visible con distancia y disparo probado con entrada simulada. | Ya en máximo. |
 | 2 | "acción → consecuencia → progreso/recompensa" | c8:132, 512 | Botín en `Zombie_Controller.cs:682-688`; pasos en `LevelDirector.cs:106`; stats en `n1/13` | 5/5 | Combate, botín, objetivo, pantalla y siguiente nivel se vieron de punta a punta. | Ya en máximo. |
 | 3 | "Las principales mecánicas descritas en el GDD fueron implementadas" | c8:144–215, 624–633 | Las 8 MVP en código. Cobertura en `n1/bot_report.txt`: 3 armas, V, saltos, recargas, cambios, E, recogidos | 5/5 | Todas las mecánicas MVP están y se ejercitaron. | Ya en máximo. Corregir c8:507 (ver sección 8). |
-| 4 | "Los controles responden correctamente al input" | c8:380–416 | `FPS_PlayerController.cs:87-121`, `WeaponManager.cs:68-91`; bot con Keyboard y Mouse virtuales (`Dev/NightShift_BotPlay.cs:283-284`) | 3/3 | Toda acción pasa por el Input System y se probó con eventos de dispositivo. | Ya en máximo. |
+| 4 | "Los controles responden correctamente al input" | c8:380–416 | `Core/GameInput.cs` (teclado, ratón y control), `FPS_PlayerController.cs:74-116`, `WeaponManager.cs:68-92`; `Dev/NightShift_GamepadTest.cs`; bot con Keyboard y Mouse virtuales (`Dev/NightShift_BotPlay.cs:283-284`) | 3/3 | Toda acción pasa por el Input System y se probó con eventos de dispositivo. | Ya en máximo. |
 | 5 | "velocidad y sensibilidad... permiten jugar cómodamente" | c8:148, 416 | 6 y 9 m/s; 0.12 °/px; multiplicador 0.2–3 (`GameSettings.cs:19-23`) | 2/2 | Valores razonables y configurables. | Ya en máximo. Comodidad no confirmada por personas. |
 | 6 | "normalizado respecto al tiempo (deltaTime o equivalente)" | c8:148 | `FPS_PlayerController.cs:117,120`; el ratón sin dt es correcto (`:86`); NavMesh en los zombies | 3/3 | Movimiento y gravedad usan deltaTime. | Ya en máximo. |
 | 7 | "sistema de vida, puntuación, recursos, tiempo, objetivos" | c8:207–215, 506 | `Player/PlayerHealth.cs`, `Weapons/Weapon.cs`, oleadas, temporizador, objetivos | 3/3 | Tiene todos esos sistemas salvo puntuación, que no es obligatoria. | Ya en máximo. |
@@ -106,7 +106,7 @@ Auditoría independiente de solo lectura. No se usó ninguna calificación anter
 
 | Elemento | GDD | Estado en el juego |
 |---|---|---|
-| Configuración de controles | c8:416 | Parcial: sensibilidad, Y, balanceo; sin reasignar teclas |
+| Configuración de controles | c8:416 | Parcial: sensibilidad, Y, balanceo; teclado y ratón o control; sin reasignar botones |
 | Soporte para gamepad | c8:638 | No |
 | Opciones gráficas o de audio | c8:463 | Sí |
 | Diálogos avanzados | c8:252 | No: radio en texto, sin ramificación |

@@ -3,8 +3,8 @@
 Documentación técnica de la versión de la rama `dev-mejoras` (tutorial + 3 niveles + jefe). Las rutas son relativas a `NightShift/`.
 
 - **Motor**: Unity 6000.0.77f1. Render pipeline **Built-in**, sin post-procesado (el GDD v1.1 decía URP; la v1.2 y la v1.3 ya están corregidas).
-- **Plataforma**: PC Standalone (Windows / macOS), teclado y ratón.
-- **Paquetes usados por el código**: Input System 1.19 (lectura directa de `Keyboard.current` / `Mouse.current`, sin `.inputactions`), AI Navigation 2.0 (`NavMeshSurface`, `NavMeshAgent`, `NavMeshObstacle`), TextMeshPro / uGUI. También están Cinemachine, Splines, Timeline y Recorder (heredados de la versión original).
+- **Plataforma**: PC Standalone (Windows / macOS), teclado y ratón o control.
+- **Paquetes usados por el código**: Input System 1.19 (lectura directa de `Keyboard.current`, `Mouse.current` y `Gamepad.current`, casi toda en `GameInput`, sin `.inputactions`), AI Navigation 2.0 (`NavMeshSurface`, `NavMeshAgent`, `NavMeshObstacle`), TextMeshPro / uGUI. También están Cinemachine, Splines, Timeline y Recorder (heredados de la versión original).
 - **Idea general**: cada sistema es un `MonoBehaviour` pequeño; se comunican por un **bus de eventos estático** (`GameEvents`) y unos pocos singletons (`Instance`). Las escenas no se arman a mano: las **herramientas de editor** del menú *NightShift* las generan y conectan.
 
 ---
@@ -121,6 +121,8 @@ Player   CharacterController · FPS_PlayerController · WeaponManager · MeleeAt
 | `PlayerInteractor` | `RaycastNonAlloc` de 2.5 m desde la cámara; busca un `Interactable` en el collider o sus padres; un sólido delante lo tapa. Muestra el texto por `InteractPrompt` y con **E** llama `Interact`. | `range 2.5` |
 | `PlayerInventory` | `HashSet<string>` de llaves (`roja`, `llaves_auto`). | `HasKey`, `AddKey`, `GetKeys/SetKeys` |
 | `GameSettings` | Opciones en **PlayerPrefs**: sensibilidad (0.2–3), invertir Y, head bob, volumen general (`AudioListener.volume`), música, efectos, pantalla completa, calidad Baja/Media/Alta (→ primer, central y último nivel de `QualitySettings`). Se aplican antes de cargar la primera escena. | propiedades estáticas con `Clamp` |
+| `GameInput` | Lectura única de teclado, ratón y control: movimiento, mirada, botones y pausa. La palanca es una velocidad (200°/s y 130°/s con sensibilidad 1, curva cuadrática, 60 % con zoom) y por eso usa `deltaTime`, a diferencia del ratón. `IgnoreButtonsThisFrame` evita que la A o la B que cierran la pausa también salten o golpeen. Las teclas 1/2/3 siguen en `WeaponManager`. | `Move`, `StickLook`, `Jump`, `FireHeld`, `FormatPrompt`, `UsingGamepad` |
+| `GamepadMenus` | Objeto que sobrevive entre escenas. Detecta el último dispositivo usado y, con control en un menú, activa la navegación de los botones (en las escenas está apagada), resalta la selección y la mantiene dentro de un diálogo abierto. También cambia los textos que explican los controles. | `ModalRoot` |
 | `Options_Panel` | Panel de opciones del menú y de la pausa; bandera `loading` para no escribir al poblar los controles. | `OnSensitivity`, `OnVolume`, `NextQuality`, ... |
 
 ### 4.2 Armas y combate (`Scripts/Weapons/*`, `Zombie_Hitbox`)
@@ -228,6 +230,8 @@ Solo se activan con un argumento de línea de comandos; en un juego normal no ha
 | `-nightshiftPerf <carpeta>` | `NightShift_PerfTest` | Mide FPS en los 3 niveles con todas las oleadas, sin VSync | `perf_report.txt` |
 | `-nightshiftTrappedTest <carpeta>` | `NightShift_TrappedTest` | En el Nivel 2, jugador sin balas junto a un edificio y zombie sin camino: comprueba que el zombie recupera la ruta y llega, y dónde cae la caja de emergencia | `trapped_report.txt` |
 | `-nightshiftRampTest <carpeta>` | `NightShift_RampTest` | En las 2 rampas del Nivel 3, jugador a media subida y zombie al pie: cuenta cuadros sobre y debajo de la rampa | `ramp_report.txt` |
+| `-nightshiftGamepadTest <carpeta>` | `NightShift_GamepadTest` | Con un control virtual, comprueba cada acción del jugador, la navegación de menús y el regreso al teclado. No juzga la comodidad al apuntar | `gamepad_report.txt` y capturas |
+| `-padBridge` | `NightShift_PadBridge` | No es una prueba: recibe por UDP (puerto local 47777) el control que lee `tools/control_mac/puente_control.py` y lo presenta como un `Gamepad`. En el editor está siempre activo. Hace falta porque macOS no reconoce el modo XInput | — |
 | `-nightshiftPoses <carpeta>` | `NightShift_PoseTest` | Dibuja 5 estados de animación en 8 cuadros con el Animator real. Cambia el guardado | `poses.png` |
 | `-nightshiftBot <carpeta> -nightshiftBotDifficulty Facil\|Normal\|Dificil -nightshiftBotSeed n` | `NightShift_BotPlay` | Juega la campaña desde el título con teclado y ratón virtuales (`InputSystem.QueueStateEvent`): sin atajos, con el daño real, y registra muertes, munición, armas y jefe. No sustituye a personas: no mide comodidad, orientación ni diversión | capturas, `bot_log.txt`, `bot_report.txt` |
 

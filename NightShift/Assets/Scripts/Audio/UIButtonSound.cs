@@ -7,7 +7,7 @@ using UnityEngine.UI;
 // - Al hacer clic suena "confirmar", o "cancelar" si el botón es de regresar/cerrar.
 // AudioSetup lo agrega a todos los botones de las escenas y le asigna los clips.
 [RequireComponent(typeof(Button))]
-public class UIButtonSound : MonoBehaviour, IPointerEnterHandler
+public class UIButtonSound : MonoBehaviour, IPointerEnterHandler, ISelectHandler
 {
     public AudioClip hoverClip;
     public AudioClip confirmClip;
@@ -33,6 +33,12 @@ public class UIButtonSound : MonoBehaviour, IPointerEnterHandler
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (button && button.interactable) UIAudio.Play(hoverClip, volume * 0.6f);
+    }
+
+    // Con control, moverse a un botón equivale a pasar el ratón encima.
+    public void OnSelect(BaseEventData eventData)
+    {
+        if (GameInput.UsingGamepad && button && button.interactable) UIAudio.Play(hoverClip, volume * 0.6f);
     }
 
     void OnClick() => UIAudio.Play(isCancel ? cancelClip : confirmClip, volume);

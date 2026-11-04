@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
-// Esc pausa / reanuda (GDD §16: Continuar, Reiniciar nivel, Opciones, Volver al menú).
+// Esc o Start pausa / reanuda; B también regresa dentro del menú (GDD §16: Continuar, Reiniciar nivel, Opciones, Volver al menú).
 public class Pause_Menu : MonoBehaviour
 {
     public GameObject panel;          // fondo de la pausa
@@ -23,8 +23,7 @@ public class Pause_Menu : MonoBehaviour
 
     void Update()
     {
-        var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame)
+        if (GameInput.PauseToggle || (paused && GameInput.PadBack))
         {
             // Si están abiertas las opciones, Esc regresa a los botones de pausa.
             if (paused && optionsPanel && optionsPanel.activeSelf) ShowButtons();
@@ -57,6 +56,7 @@ public class Pause_Menu : MonoBehaviour
     public void SetPaused(bool value)
     {
         if (value && !paused) inputBeforePause = FPS_PlayerController.InputEnabled;
+        if (!value && paused) GameInput.IgnoreButtonsThisFrame();
         paused = value;
         IsPaused = value;
         Time.timeScale = paused ? 0f : 1f;
