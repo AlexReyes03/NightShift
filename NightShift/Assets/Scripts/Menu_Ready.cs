@@ -13,6 +13,11 @@ public class Menu_Ready : MonoBehaviour
             ready_Container.SetActive(false);
             start.SetActive(true);
             spline_Direction_Door.SetActive(true);
+            HUD_Hint.Show("¡Puerta desbloqueada! Gira a tu DERECHA y dispara a la puerta de SALIDA.", 8f);
+        }
+        else
+        {
+            HUD_Hint.Show($"Target {count + 1} / 6", 1.5f);
         }
         count++;
     }
